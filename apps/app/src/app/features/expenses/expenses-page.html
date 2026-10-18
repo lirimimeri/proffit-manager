@@ -1,0 +1,161 @@
+<div class="pm-page">
+  <pm-page-header title="Shpenzimet" [subtitle]="summary()">
+    <button matButton="filled" (click)="toggleAdd()">+ Shto shpenzim</button>
+  </pm-page-header>
+
+  @let tg = t();
+  <section class="pm-panel hero">
+    <div class="hero-top">
+      <div class="today">
+        <span class="pm-eyebrow">Objektivi i sotëm · {{ today | date: 'EEEE, d MMMM' }}</span>
+        <span class="today-value">{{ tg.adjustedDailyTarget | eurInt }}</span>
+        <span class="tone-neutral">fitim bruto, që do të thotë rreth <strong>{{ tg.adjustedDailyTarget / tg.marginAfterVariable | eurInt }}</strong> të ardhura nga shitjet</span>
+        <pm-pill [tone]="pace().tone" [large]="true" class="pace">{{ pace().text }}</pm-pill>
+      </div>
+      <div class="goal">
+        <span class="pm-eyebrow">Fitimi neto i synuar për tetorin</span>
+        <pm-filter-chips [options]="goals" [value]="goal()" (valueChange)="setGoal($event)" label="Objektivi i fitimit neto" />
+        <span class="pm-note">{{ formula() }}</span>
+      </div>
+    </div>
+
+    <div class="pm-tiles" style="--min: 190px">
+      @for (k of stats(); track k.label) {
+        <pm-stat-tile variant="inset" size="sm" [label]="k.label" [value]="k.value" [valueTone]="k.tone" [note]="k.note" />
+      }
+    </div>
+
+    <div>
+      <div class="pm-spread chart-head">
+        <h3>Fitimi bruto ditor · tetor</h3>
+        <span class="legend">
+          <span><i class="sw above"></i>Mbi objektiv</span>
+          <span><i class="sw below"></i>Nën objektiv</span>
+          <span><i class="sw future"></i>Ditët e mbetura</span>
+          <span><i class="dash"></i>Objektivi {{ tg.baseDailyTarget | eurInt }}</span>
+        </span>
+      </div>
+      @let b = bars();
+      <div class="chart">
+        <div class="target" [style.bottom.%]="b.targetBottom"></div>
+        @for (d of b.days; track d.label) {
+          <div class="col" [class]="d.kind" [style.height.%]="d.height" [title]="d.tip"></div>
+        }
+      </div>
+      <div class="labels">
+        @for (d of b.days; track d.label) {
+          <span [class.is-today]="d.kind === 'today'">{{ d.label }}</span>
+        }
+      </div>
+    </div>
+
+    <div class="pm-stack mtd">
+      <div class="pm-spread small">
+        <span><strong>{{ tg.monthToDate | eurInt }}</strong> fitim bruto deri tani nga <strong>{{ tg.needed | eurInt }}</strong> që duhen këtë muaj</span>
+        <span class="pm-muted">{{ tg.daysLeft }} ditë pune të mbetura, përfshirë sot</span>
+      </div>
+      <pm-meter [value]="tg.monthToDate / tg.needed" [height]="12" fill="linear-gradient(90deg, var(--color-accent-400), var(--color-accent))"
+        [marker]="daysDone / openDays" markerTip="Ku duhet të ishim sot" />
+      <span class="pm-note">Vija e zezë tregon ku duhet të ishte biznesi sot për të arritur objektivin.</span>
+    </div>
+  </section>
+
+  <div class="pm-columns">
+    <section class="pm-panel table-panel">
+      <div class="pm-spread">
+        <h3>Të gjitha shpenzimet mujore</h3>
+        <span class="pm-muted small">{{ store.all().length }} zëra</span>
+      </div>
+
+      @if (adding()) {
+        <div class="add">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Emri</mat-label>
+            <input matInput placeholder="p.sh. Pastrimi i oxhakut" [value]="draftName()" (input)="draftName.set($any($event.target).value)" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Kategoria</mat-label>
+            <mat-select [value]="draftCategory()" (valueChange)="draftCategory.set($event)">
+              @for (id of categoryIds; track id) {
+                <mat-option [value]="id">{{ categories[id].label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Shuma / muaj (€)</mat-label>
+            <input matInput inputmode="decimal" placeholder="0" [value]="draftAmount()" (input)="draftAmount.set($any($event.target).value)" />
+          </mat-form-field>
+          <div class="pm-row">
+            <button matButton="outlined" (click)="toggleAdd()">Anulo</button>
+            <button matButton="filled" [disabled]="!draftValid()" (click)="addExpense()">Shto</button>
+          </div>
+        </div>
+      }
+
+      <pm-filter-chips [options]="categoryChips" [(value)]="categoryFilter" [small]="true" label="Kategoria" />
+
+      <div class="pm-table-wrap">
+        <table class="pm-table expenses">
+          <thead>
+            <tr><th>Shpenzimi</th><th>Kategoria</th><th>Afati</th><th>Statusi</th><th class="pm-num">Ndryshimi</th><th class="pm-num">€ / muaj</th></tr>
+          </thead>
+          <tbody>
+            @for (r of rows(); track r.e.name) {
+              <tr>
+                <td><div class="pm-strong">{{ r.e.name }}</div><div class="pm-sub">{{ r.e.frequency }}</div></td>
+                <td><span class="cat"><span class="pm-dot" [style.background]="categories[r.e.category].color"></span>{{ categories[r.e.category].label }}</span></td>
+                <td class="small tone-neutral">{{ r.e.due }}</td>
+                <td><pm-pill [tone]="r.e.status === 'paid' ? 'accent' : 'neutral'">{{ r.e.status === 'paid' ? 'Paguar' : "Për t'u paguar" }}</pm-pill></td>
+                <td class="pm-num pm-strong small" [class]="r.changeTone">{{ r.change }}</td>
+                <td class="pm-num pm-strong">{{ r.e.amount | eurInt }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="pm-spread total"><span>Totali i shpenzimeve fikse</span><span>{{ store.fixed() | eurInt }}</span></div>
+      <span class="pm-note">
+        Kosto e ushqimit ({{ store.foodCostRatio | pct }}) dhe komisionet e kartave (1,5 %) janë kosto variabile dhe zbriten nga të ardhurat para
+        fitimit bruto.
+      </span>
+    </section>
+
+    <aside class="side">
+      <section class="pm-panel">
+        <h3>Ku shkojnë paratë</h3>
+        <div class="stack-bar">
+          @for (c of split(); track c.id) {
+            <span [title]="c.label" [style.width.%]="c.share * 100" [style.background]="c.color"></span>
+          }
+        </div>
+        <div class="legend-list">
+          @for (c of split(); track c.id) {
+            <div class="legend-row">
+              <span class="sq" [style.background]="c.color"></span>
+              <span>{{ c.label }}</span>
+              <span class="pm-note">{{ c.share | pct }}</span>
+              <span class="pm-strong">{{ c.amount | eurInt }}</span>
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="pm-panel">
+        <div class="pm-spread">
+          <h3>Stafi</h3>
+          <span class="pm-note">{{ store.staff().length }} punonjës · {{ staffTotal() | eurInt }} / muaj</span>
+        </div>
+        <div>
+          @for (p of store.staff(); track p.name) {
+            <div class="person">
+              <span class="ini">{{ initials(p.name) }}</span>
+              <span class="who"><span class="pm-strong">{{ p.name }}</span><span class="pm-note">{{ p.role }}</span></span>
+              <span class="pay"><span class="pm-strong">{{ p.grossMonthly * 1.3 | eurInt }}</span><span class="pm-note">bruto {{ p.grossMonthly | eurInt }}</span></span>
+            </div>
+          }
+        </div>
+        <span class="pm-note">Kosto totale = paga bruto + 30 % kontribute të punëdhënësit.</span>
+      </section>
+    </aside>
+  </div>
+</div>

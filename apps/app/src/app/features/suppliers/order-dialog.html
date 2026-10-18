@@ -1,0 +1,76 @@
+<div class="head">
+  <pm-avatar [text]="initials" [tint]="supplierIndex" />
+  <div class="head-text">
+    @if (done()) {
+      <span class="title">{{ supplier.name }}</span>
+      <span class="pm-muted small">Porosia u konfirmua</span>
+    } @else {
+      <span class="title">Porosi e re · {{ supplier.name }}</span>
+      <span class="pm-muted small">{{ supplier.contact }} · {{ supplier.phone }} · pagesa {{ supplier.paymentTerms }}</span>
+    }
+  </div>
+  <button matIconButton mat-dialog-close aria-label="Mbyll">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+  </button>
+</div>
+
+@if (done(); as d) {
+  <div class="done">
+    <span class="check">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+    </span>
+    <div>
+      <div class="done-title">Porosia {{ d.ref }} u dërgua</div>
+      <p class="tone-neutral small">
+        {{ supplier.contact }} do ta konfirmojë me telefon. Porosia shfaqet te dorëzimet e {{ supplier.name }} me statusin "Porositur".
+      </p>
+    </div>
+    <div class="pm-tiles" style="--min: 140px">
+      <div class="pm-fact"><span class="pm-fact__label">Totali</span><span class="pm-fact__value">{{ d.total }}</span></div>
+      <div class="pm-fact"><span class="pm-fact__label">Artikuj</span><span class="pm-fact__value">{{ d.count }}</span></div>
+      <div class="pm-fact"><span class="pm-fact__label">Dorëzimi</span><span class="pm-fact__value">{{ d.date }}</span></div>
+      <div class="pm-fact"><span class="pm-fact__label">Lokacioni</span><span class="pm-fact__value">{{ session.location().label }}</span></div>
+    </div>
+    <div class="end"><button matButton="filled" mat-dialog-close>Mbyll</button></div>
+  </div>
+} @else {
+  <div class="body">
+    <div class="pm-stack">
+      <span class="pm-eyebrow">Dorëzimi</span>
+      <pm-filter-chips [options]="dates" [(value)]="date" label="Data e dorëzimit" />
+    </div>
+
+    <div>
+      <div class="grid grid-head"><span>Artikulli</span><span class="pm-num">Çmimi</span><span class="center">Sasia</span><span class="pm-num">Totali</span></div>
+      @for (l of lines(); track l.name; let j = $index) {
+        <div class="grid grid-row" [class.is-empty]="!l.qty">
+          <span class="name">
+            <span class="pm-strong">{{ l.name }}</span>
+            <span class="pm-note">
+              njësia: {{ l.unit }}
+              @if (l.flag) {
+                <pm-pill tone="crit">{{ l.flag }}</pm-pill>
+              }
+            </span>
+          </span>
+          <span class="pm-num">{{ eur(l.unitPrice) }}/{{ l.unit }}</span>
+          <pm-qty-stepper [value]="l.qty" (valueChange)="setQty(j, $event)" [step]="l.step" />
+          <span class="pm-num pm-strong">{{ l.qty ? eur(l.unitPrice * l.qty) : '—' }}</span>
+        </div>
+      }
+    </div>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Shënim për furnitorin</mat-label>
+      <textarea matInput rows="2" placeholder="p.sh. Dorëzoni para orës 10:00 nga hyrja e pasme" [value]="note()" (input)="note.set($any($event.target).value)"></textarea>
+    </mat-form-field>
+  </div>
+  <div class="footer">
+    <div class="sum">
+      <span class="pm-note">{{ count() }} · pa TVSH</span>
+      <span class="sum-value">{{ eur(total()) }}</span>
+    </div>
+    <button matButton="outlined" mat-dialog-close>Anulo</button>
+    <button matButton="filled" [disabled]="!total()" (click)="submit()">Dërgo porosinë</button>
+  </div>
+}

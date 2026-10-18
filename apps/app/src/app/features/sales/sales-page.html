@@ -1,0 +1,138 @@
+<div class="pm-page">
+  <pm-page-header title="Shitjet ditore" subtitle="Ngarkoni raportin e shitjeve nga arka (POS). Stoku zbritet automatikisht sipas recetave.">
+    <ol class="steps" aria-label="Hapat">
+      @for (s of steps; track s.id; let i = $index) {
+        <li [class.is-current]="i === stepIndex()" [class.is-reached]="i <= stepIndex()" [attr.aria-current]="i === stepIndex() ? 'step' : null">
+          <span class="n">{{ i < stepIndex() ? '✓' : i + 1 }}</span>{{ s.label }}
+        </li>
+      }
+    </ol>
+  </pm-page-header>
+
+  @switch (step()) {
+    @case ('upload') {
+      <div class="pm-columns">
+        <section class="pm-panel pm-col-main upload">
+          <div class="pm-stack">
+            <span class="pm-eyebrow">Data e shitjeve</span>
+            <pm-filter-chips [options]="dates" [(value)]="dateId" label="Data e shitjeve" />
+          </div>
+          <div class="drop" [class.is-over]="dragging()" role="button" tabindex="0" (click)="pickFile()" (keydown.enter)="pickFile()"
+            (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+            <span class="drop-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M17 8l-5-5-5 5"></path><path d="M12 3v12"></path>
+              </svg>
+            </span>
+            <span class="drop-title">Tërhiqni skedarin këtu ose klikoni për ta zgjedhur</span>
+            <span class="pm-note center">CSV nga arka, me një rresht për çdo artikull: emri i artikullit dhe sasia e shitur. Çmimi është opsional.</span>
+            @if (error(); as e) {
+              <pm-pill tone="crit" [large]="true">{{ e }}</pm-pill>
+            }
+            <input #file type="file" accept=".csv,text/csv,.txt" hidden (change)="onFile(file)" />
+          </div>
+          <div class="pm-row">
+            <button matButton="outlined" (click)="useSample()">Provo me skedarin shembull</button>
+            <button matButton (click)="downloadTemplate()">Shkarko shabllonin CSV</button>
+          </div>
+        </section>
+
+        <section class="pm-panel pm-col-side">
+          <h3>Ngarkimet e fundit</h3>
+          @for (u of sales.uploads(); track u.date) {
+            <div class="pm-list-row upload-row">
+              <span class="csv">CSV</span>
+              <span class="who"><span class="pm-strong">{{ u.date }} · nga {{ u.by }}</span><span class="pm-note ellipsis">{{ u.meta }}</span></span>
+              <pm-pill tone="accent">Përditësuar</pm-pill>
+            </div>
+          }
+          <span class="pm-note">{{ missing() }}</span>
+        </section>
+      </div>
+    }
+
+    @case ('review') {
+      <div class="pm-stack gap">
+        <div class="file-bar">
+          <span class="csv solid">CSV</span>
+          <span class="who grow"><span class="pm-strong">{{ fileName() }}</span><span class="pm-note">{{ fileMeta() }}</span></span>
+          <button matButton="outlined" (click)="reset()">Ndrysho skedarin</button>
+        </div>
+
+        <section class="pm-tiles" style="--min: 180px">
+          @for (k of stats(); track k.label) {
+            <pm-stat-tile [label]="k.label" [value]="k.value" [valueTone]="k.tone" />
+          }
+        </section>
+
+        <div class="pm-columns">
+          <section class="pm-panel read">
+            <h3>Artikujt e lexuar</h3>
+            <div>
+              @for (r of reviewRows(); track $index) {
+                <div class="pm-list-row read-row" [class.is-unmatched]="!r.menuItemId">
+                  <span class="who">
+                    <span class="pm-strong">{{ r.name }}</span>
+                    <span class="pm-small" [class]="r.menuItemId ? 'tone-accent' : 'pm-muted'">{{ r.match }}</span>
+                  </span>
+                  <span class="pm-num pm-strong">{{ r.qty }}</span>
+                  <span class="pm-num tone-neutral small">{{ r.qty * r.price | eurInt }}</span>
+                </div>
+              }
+            </div>
+          </section>
+
+          <section class="pm-panel effect">
+            <div class="pm-spread">
+              <h3>Ndikimi në stok</h3>
+              <span class="pm-note">Para → pas zbritjes · vija = minimumi</span>
+            </div>
+            @for (g of impact(); track g.row.key) {
+              @let lv = level(g.level);
+              <div class="pm-list-row impact-row">
+                <span class="who"><span class="pm-strong">{{ g.row.name }}</span><span class="pm-note">{{ flow(g) }}</span></span>
+                <pm-meter [value]="g.after / g.scale" [ghost]="g.before / g.scale" [marker]="g.row.min / g.scale" [tone]="lv[1]" />
+                <pm-pill [tone]="lv[1]">{{ lv[0] }}</pm-pill>
+              </div>
+            }
+          </section>
+        </div>
+
+        <div class="pm-row end">
+          <button matButton="outlined" (click)="reset()">Anulo</button>
+          <button matButton="filled" (click)="confirm()">Përditëso stokun</button>
+        </div>
+      </div>
+    }
+
+    @case ('done') {
+      <div class="pm-stack gap">
+        <section class="pm-panel success">
+          <span class="check">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+          </span>
+          <div class="who grow">
+            <span class="success-title">Stoku u përditësua</span>
+            <span class="tone-neutral">{{ doneText() }}</span>
+          </div>
+          <button matButton="outlined" (click)="reset()">Ngarko një ditë tjetër</button>
+        </section>
+
+        @if (toReorder().length) {
+          <section class="pm-panel">
+            <h3>Duhen porositur</h3>
+            @for (g of toReorder(); track g.row.key) {
+              @let lv = level(g.level);
+              <div class="reorder">
+                <span class="pm-dot big-dot" [style.background]="lv[1] === 'crit' ? 'var(--crit)' : 'var(--warn)'"></span>
+                <span class="who grow"><span class="pm-strong">{{ g.row.name }}</span><span class="pm-note">{{ flow(g) }} · {{ g.supplier }}</span></span>
+                <pm-pill [tone]="lv[1]">{{ lv[0] }}</pm-pill>
+                <button matButton="filled" (click)="order(g.row.supplierId)">Porosit</button>
+              </div>
+            }
+          </section>
+        }
+      </div>
+    }
+  }
+</div>

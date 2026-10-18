@@ -1,0 +1,156 @@
+@use '@angular/material' as mat;
+
+// Angular Material M3 theme tuned to the design: the green accent, Archivo,
+// 10px controls, compact density and white surfaces on a light grey page.
+
+@mixin material-theme {
+  color-scheme: light;
+
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$green-palette,
+        theme-type: light,
+      ),
+      typography: (
+        plain-family: var(--font),
+        brand-family: var(--font),
+        bold-weight: 700,
+        medium-weight: 600,
+        regular-weight: 400,
+      ),
+      density: 0,
+    )
+  );
+
+  // Pin the system colors to the exact design tokens.
+  @include mat.theme-overrides(
+    (
+      primary: var(--color-accent),
+      on-primary: #ffffff,
+      primary-container: var(--color-accent-100),
+      on-primary-container: var(--color-accent-800),
+      secondary-container: var(--color-accent-100),
+      on-secondary-container: var(--color-accent-800),
+      surface: var(--surface),
+      on-surface: var(--color-text),
+      on-surface-variant: var(--color-neutral-700),
+      surface-container: var(--surface),
+      surface-container-low: var(--surface),
+      surface-container-high: var(--surface),
+      surface-container-highest: var(--color-surface),
+      background: var(--color-bg),
+      outline: var(--line-strong),
+      outline-variant: var(--line),
+      error: var(--crit),
+      corner-small: var(--radius-sm),
+      corner-medium: var(--radius-md),
+      corner-large: var(--radius-lg),
+      corner-extra-large: var(--radius-xl),
+    )
+  );
+
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--radius-md),
+      filled-container-height: 36px,
+      filled-horizontal-padding: 14px,
+      filled-label-text-size: 14px,
+      filled-label-text-weight: 700,
+      outlined-container-shape: var(--radius-md),
+      outlined-container-height: 36px,
+      outlined-horizontal-padding: 14px,
+      outlined-label-text-size: 14px,
+      outlined-label-text-weight: 700,
+      outlined-outline-color: var(--color-divider),
+      outlined-label-text-color: var(--color-text),
+      text-container-shape: var(--radius-md),
+      text-container-height: 36px,
+      text-label-text-size: 14px,
+      text-label-text-weight: 700,
+      text-label-text-color: var(--color-accent-700),
+    )
+  );
+
+  @include mat.button-toggle-overrides(
+    (
+      shape: var(--radius-md),
+      divider-color: var(--color-divider),
+      label-text-size: 13px,
+      label-text-weight: 400,
+      selected-state-background-color: var(--color-accent),
+      selected-state-text-color: #ffffff,
+      height: 34px,
+    )
+  );
+
+  @include mat.form-field-overrides(
+    (
+      outlined-container-shape: var(--radius-md),
+      outlined-outline-color: var(--color-divider),
+      outlined-hover-outline-color: var(--line-strong),
+      outlined-focus-outline-color: var(--color-accent),
+      container-height: 36px,
+      container-vertical-padding: 6px,
+      container-text-size: 14px,
+    )
+  );
+
+  @include mat.select-overrides(
+    (
+      trigger-text-size: 14px,
+      panel-background-color: var(--surface),
+    )
+  );
+
+  // Filter pills: flat, rounded, tinted green when selected.
+  @include mat.chips-overrides(
+    (
+      container-shape-radius: 999px,
+      container-height: 36px,
+      outline-width: 0,
+      flat-selected-outline-width: 0,
+      elevated-container-color: var(--chip-off),
+      elevated-selected-container-color: var(--chip-on),
+      label-text-size: 14px,
+      label-text-weight: 400,
+      label-text-color: var(--color-neutral-800),
+      selected-label-text-color: var(--color-accent-800),
+      selected-hover-state-layer-opacity: 0.04,
+      hover-state-layer-opacity: 0.04,
+    )
+  );
+
+  @include mat.dialog-overrides(
+    (
+      container-shape: var(--radius-xl),
+      container-color: var(--surface),
+      supporting-text-color: var(--color-text),
+    )
+  );
+
+  @include mat.snack-bar-overrides(
+    (
+      container-color: var(--color-text),
+      container-shape: 12px,
+      supporting-text-color: var(--color-bg),
+    )
+  );
+
+  @include mat.checkbox-overrides(
+    (
+      selected-icon-color: var(--color-accent),
+      selected-focus-icon-color: var(--color-accent),
+      selected-hover-icon-color: var(--color-accent),
+    )
+  );
+
+  @include mat.slider-overrides(
+    (
+      active-track-color: var(--color-accent),
+      handle-color: var(--color-accent),
+      focus-handle-color: var(--color-accent),
+      hover-handle-color: var(--color-accent),
+    )
+  );
+}

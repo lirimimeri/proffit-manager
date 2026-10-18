@@ -1,0 +1,90 @@
+<div class="pm-page">
+  <pm-page-header title="Furnitorët" [subtitle]="summary()">
+    <pm-filter-chips [options]="filters" [(value)]="filter" label="Filtro furnitorët" />
+  </pm-page-header>
+
+  <section class="pm-tiles" style="--min: 200px">
+    @for (k of stats; track k.label) {
+      <pm-stat-tile [label]="k.label" [value]="k.value" [delta]="k.note" [deltaTone]="k.tone" />
+    }
+  </section>
+
+  <div class="pm-columns">
+    <section class="list">
+      @for (v of visible(); track v.s.id) {
+        @let st = status(v.s);
+        <button type="button" class="pm-card-button" [class.is-selected]="v.s.id === selected().s.id" (click)="select(v.s.id)">
+          <pm-avatar [text]="initialsOf(v.s.name)" [tint]="v.index" />
+          <span class="who">
+            <span class="name">{{ v.s.name }}</span>
+            <span class="pm-muted small">{{ v.s.category }}</span>
+          </span>
+          <span class="right">
+            <span class="pm-strong small">{{ eurInt(v.s.spend30d) }} / 30 ditë</span>
+            <pm-pill [tone]="st[1]">{{ st[0] }}</pm-pill>
+          </span>
+        </button>
+      }
+    </section>
+
+    @let d = detail();
+    <section class="pm-panel detail">
+      <div class="detail-head">
+        <pm-avatar [text]="d.initials" [tint]="d.index" [size]="56" />
+        <div class="who grow">
+          <h2>{{ d.s.name }}</h2>
+          <span class="pm-muted small">{{ d.s.category }} · klient që nga {{ d.s.since }}</span>
+        </div>
+        <div class="pm-row">
+          <button matButton="outlined" (click)="contact()">Kontakto</button>
+          <button matButton="filled" (click)="order()">Krijo porosi</button>
+        </div>
+      </div>
+
+      @if (d.alert) {
+        <div class="pm-banner" [class]="'tone-' + d.alertTone">
+          <span class="pm-dot dot" [style.background]="d.alertTone === 'crit' ? 'var(--crit)' : 'var(--warn)'"></span>
+          <span class="grow">{{ d.alert }}</span>
+          @if (d.s.alert?.linksToImpact) {
+            <a routerLink="/impact" class="inherit">Shiko ndikimin</a>
+          }
+        </div>
+      }
+
+      <div class="pm-tiles" style="--min: 150px">
+        @for (f of d.facts; track f[0]) {
+          <div class="pm-fact"><span class="pm-fact__label">{{ f[0] }}</span><span class="pm-fact__value">{{ f[1] }}</span></div>
+        }
+      </div>
+
+      <div>
+        <h3 class="sub">Artikujt e furnizuar</h3>
+        <table class="pm-table">
+          <thead><tr><th>Artikulli</th><th class="pm-num">Çmimi</th><th class="pm-num">30 ditë</th><th class="pm-num">Ndryshimi</th></tr></thead>
+          <tbody>
+            @for (it of d.items; track it.name) {
+              <tr>
+                <td class="pm-strong">{{ it.name }}</td>
+                <td class="pm-num">{{ it.unitPrice | eur }}/{{ it.unit }}</td>
+                <td class="pm-num"><pm-sparkline [values]="it.history" [tone]="it.tone" [width]="72" [height]="24" /></td>
+                <td class="pm-num pm-strong" [class]="'tone-' + it.tone">{{ it.change }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <h3 class="sub">Dorëzimet e fundit</h3>
+        @for (dl of d.deliveries; track dl.ref) {
+          <div class="pm-list-row delivery">
+            <span class="pm-muted">{{ dl.date }}</span>
+            <span class="pm-strong">{{ dl.ref }}</span>
+            <span>{{ eurInt(dl.amount) }}</span>
+            <pm-pill [tone]="dl.tone">{{ dl.label }}</pm-pill>
+          </div>
+        }
+      </div>
+    </section>
+  </div>
+</div>

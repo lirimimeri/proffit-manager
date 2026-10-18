@@ -1,0 +1,20 @@
+// Entry point for the proffitmanager design system. Apps include it once:
+//   @use 'path/to/libs/ui/src/styles' as pm;
+//   @include pm.global-styles;
+
+@use 'tokens';
+@use 'theme';
+@use 'base';
+
+@mixin global-styles {
+  :root {
+    @include tokens.tokens;
+  }
+
+  html {
+    @include theme.material-theme;
+  }
+
+  @include base.base;
+  @include base.overlay-panels;
+}

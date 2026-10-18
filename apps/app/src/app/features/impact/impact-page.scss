@@ -1,0 +1,150 @@
+.tags {
+  margin-top: 8px;
+}
+
+.tag {
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-800);
+}
+
+.tag-warn {
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.tag-accent {
+  background: var(--color-accent-100);
+  color: var(--color-accent-800);
+}
+
+.headline {
+  margin: 10px 0 6px;
+  font-size: 34px;
+  max-width: 900px;
+  text-wrap: pretty;
+}
+
+.lead {
+  color: var(--color-neutral-800);
+  max-width: 760px;
+  text-wrap: pretty;
+}
+
+.wide-gap {
+  gap: 32px;
+}
+
+.toolbar {
+  align-items: center;
+}
+
+.sort {
+  width: 240px;
+}
+
+.impact-table {
+  min-width: 600px;
+
+  .impact-col {
+    width: 24%;
+  }
+
+  tr.is-picked {
+    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+    box-shadow: inset 3px 0 0 var(--color-accent);
+  }
+}
+
+.monthly {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.dish {
+  margin-top: 4px;
+  font-size: 24px;
+}
+
+.recipe {
+  font-size: 13px;
+
+  tr.is-changed {
+    background: var(--warn-bg);
+    font-weight: 600;
+  }
+
+  tr.total td {
+    font-weight: 700;
+  }
+}
+
+.what-if {
+  margin-top: 8px;
+  background: var(--color-accent-100);
+  border: 1px dashed var(--color-accent-300);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.what-if-title {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.small {
+  font-size: 13px;
+}
+
+.price-input {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+
+  mat-form-field {
+    --mat-form-field-outlined-container-color: #fff;
+  }
+
+  mat-slider {
+    width: 100%;
+    margin: 0;
+  }
+}
+
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--line);
+
+  > div {
+    padding: 10px 10px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    + div {
+      padding: 10px 0 0 10px;
+      border-left: 1px solid var(--line);
+    }
+  }
+
+  strong {
+    font-size: 20px;
+  }
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}

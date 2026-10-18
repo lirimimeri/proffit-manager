@@ -1,0 +1,123 @@
+<div class="pm-page overview">
+  <pm-page-header eyebrow="Qendra e kontrollit" [title]="'Mirëmëngjes, ' + session.user().firstName" [large]="true">
+    <mat-button-toggle-group [hideSingleSelectionIndicator]="true" aria-label="Periudha" [value]="range()" (change)="range.set($event.value)">
+      @for (r of ranges; track r) {
+        <mat-button-toggle [value]="r">{{ r }} ditë</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+  </pm-page-header>
+
+  <div class="pm-row">
+    <button matButton="filled" (click)="soon('Regjistrimi i dorëzimeve')">Regjistro dorëzim</button>
+    <button matButton="outlined" (click)="soon('Ndryshimi i përbërësve')">Shto përbërës</button>
+    <button matButton="outlined" (click)="soon('Ndërtuesi i menusë')">Krijo artikull menuje</button>
+    <a matButton="outlined" routerLink="/tasks">Shiko detyrat</a>
+  </div>
+
+  <section class="attention">
+    <div class="section-title">
+      <h2>Kërkon vëmendje</h2>
+      <span class="pm-muted small">{{ attentionSummary() }}</span>
+    </div>
+    <div class="attention-grid">
+      @for (a of attention(); track a.title) {
+        <pm-alert-card [alert]="a" (act)="openAlert($event)" />
+      }
+    </div>
+  </section>
+
+  <section class="pm-tiles" style="--min: 180px">
+    @for (k of kpis(); track k.label) {
+      <pm-stat-tile [label]="k.label" [value]="k.value" [delta]="k.delta" [deltaTone]="k.tone" [note]="k.note" [spark]="k.spark"
+        [sparkTone]="k.tone === 'neutral' ? 'accent' : k.tone" [tip]="k.tip" />
+    }
+  </section>
+
+  <div class="pm-columns wide-gap">
+    <section class="pm-panel pm-col-main">
+      <div class="pm-spread">
+        <h3>Kosto e ushqimit %</h3>
+        <span class="pm-note">Objektivi 30,0 % (me vija) · kosto e recetës ÷ të ardhurat e menusë</span>
+      </div>
+      @let c = chart();
+      <div class="chart">
+        <svg width="100%" height="180" viewBox="0 0 600 180" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="fcArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--color-accent-500)" stop-opacity="0.35" />
+              <stop offset="1" stop-color="var(--color-accent-500)" stop-opacity="0.02" />
+            </linearGradient>
+            <linearGradient id="fcLine" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="var(--color-accent-400)" />
+              <stop offset="0.85" stop-color="var(--color-accent)" />
+              <stop offset="1" stop-color="var(--warn)" />
+            </linearGradient>
+          </defs>
+          <line x1="0" x2="600" [attr.y1]="c.targetY" [attr.y2]="c.targetY" stroke="var(--color-neutral-600)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke" />
+          <line x1="0" x2="600" y1="180" y2="180" stroke="var(--line-strong)" vector-effect="non-scaling-stroke" />
+          <path [attr.d]="c.area" fill="url(#fcArea)" />
+          <line [attr.x1]="c.markX" [attr.x2]="c.markX" y1="0" y2="180" stroke="var(--warn)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+          <path [attr.d]="c.path" fill="none" stroke="url(#fcLine)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+        </svg>
+        <div class="callout">
+          <div class="callout-value">{{ c.last | pct }} sot</div>
+          <div class="tone-warn">Vaji i ullirit +15 % më 12 tetor</div>
+        </div>
+      </div>
+      <div class="pm-spread pm-note"><span>{{ c.start | date: 'dd MMM' }}</span><span>{{ c.end | date: 'dd MMM' }}</span></div>
+    </section>
+
+    <section class="pm-panel pm-col-side">
+      <div class="pm-spread">
+        <h3>Fitimi bruto sipas artikullit</h3>
+        <span class="tag">Vlerësim</span>
+      </div>
+      <div class="bars">
+        @for (b of grossProfitBars(); track b.name) {
+          <div class="bar">
+            <span class="ellipsis">{{ b.name }}</span>
+            <span class="pm-strong">{{ b.value | eurInt }}</span>
+            <div class="pm-track"><span [style.width.%]="b.width"></span></div>
+          </div>
+        }
+      </div>
+      <p class="pm-note">Mujor, nga vëllimi i shitjeve POS të shtatorit × kostoja aktuale e recetës. Vetëm pas kostos së përbërësve, jo fitim neto.</p>
+    </section>
+  </div>
+
+  <div class="pm-columns wide-gap">
+    <section class="pm-panel pm-col-main pm-table-wrap">
+      <h3>Ndryshimet e çmimeve të përbërësve</h3>
+      <table class="pm-table">
+        <thead>
+          <tr><th>Përbërësi</th><th>Furnitori</th><th class="pm-num">Më parë</th><th class="pm-num">I fundit</th><th class="pm-num">Ndryshimi</th></tr>
+        </thead>
+        <tbody>
+          @for (p of priceChanges; track p.name) {
+            <tr [class.is-clickable]="p.impact" (click)="openPriceChange(p.impact)">
+              <td class="pm-strong">{{ p.name }}</td>
+              <td class="pm-muted">{{ p.supplier }}</td>
+              <td class="pm-num">{{ p.prev }}</td>
+              <td class="pm-num">{{ p.now }}</td>
+              <td class="pm-num pm-strong" [class]="'tone-' + p.tone">{{ p.change }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="pm-panel pm-col-side">
+      <h3>Rëniet më të mëdha të marzhit</h3>
+      <div>
+        @for (d of declines; track d.id) {
+          <a class="decline" routerLink="/impact" [queryParams]="{ item: d.id }">
+            <span class="pm-strong">{{ d.name }}</span>
+            <span class="pm-strong tone-crit">{{ d.marginDelta | pp }}</span>
+            <span class="pm-note">marzhi bruto {{ d.oldMargin | pct }} → {{ d.newMargin | pct }}</span>
+            <span class="pm-note">vaj ulliri</span>
+          </a>
+        }
+      </div>
+    </section>
+  </div>
+</div>

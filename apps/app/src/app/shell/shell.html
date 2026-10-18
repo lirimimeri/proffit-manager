@@ -1,0 +1,71 @@
+<header class="header">
+  <div class="top">
+    <pm-logo />
+
+    <mat-form-field appearance="outline" class="location" subscriptSizing="dynamic">
+      <mat-select aria-label="Lokacioni" [value]="session.locationId()" (valueChange)="setLocation($event)">
+        @for (l of session.locations; track l.id) {
+          <mat-option [value]="l.id">{{ l.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <span class="spacer"></span>
+    <span class="clock">{{ today | date: 'EEE d MMM y · HH:mm' }}</span>
+
+    <mat-button-toggle-group class="roles" title="Prototip · shiko si" aria-label="Shiko si"
+      [hideSingleSelectionIndicator]="true" [value]="session.role()" (change)="setRole($event.value)">
+      @for (r of roles; track r.id) {
+        <mat-button-toggle [value]="r.id">{{ r.label }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+
+    @if (!session.isEmployee()) {
+      <button matButton="outlined" class="bell" aria-label="Njoftimet" [matMenuTriggerFor]="notifications">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path>
+        </svg>
+        {{ alerts.all().length }}
+      </button>
+      <mat-menu #notifications="matMenu" class="pm-notifications" xPosition="before">
+        <div class="notif-head" tabindex="-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+          <strong>Njoftimet</strong>
+          <span>Vetëm ndryshime të rëndësishme: lëvizje çmimi 10% ose më shumë, stok nën minimum, detyra kritike të papërfunduara.</span>
+        </div>
+        @for (a of alerts.all(); track a.title) {
+          <pm-alert-card [alert]="a" [compact]="true" (act)="open($event)" />
+        }
+      </mat-menu>
+    }
+
+    <button class="avatar" type="button" (click)="openProfile()" [attr.aria-label]="session.user().name + ' · ' + session.user().title"
+      [title]="session.user().name + ' · ' + session.user().title">
+      {{ session.user().initials }}
+    </button>
+  </div>
+
+  <div class="bottom">
+    <nav class="pills" aria-label="Navigimi kryesor">
+      @for (n of nav(); track n.path) {
+        <a class="pill" [routerLink]="n.path" routerLinkActive="is-active" ariaCurrentWhenActive="page">
+          <span>{{ n.label }}</span>
+          @if (n.badge?.(); as badge) {
+            <span class="badge" [class.is-crit]="n.path === '/tasks' && tasks.overdueCount() > 0">{{ badge }}</span>
+          }
+        </a>
+      }
+    </nav>
+
+    @if (!session.isEmployee()) {
+      <a class="tasks-pin" routerLink="/tasks" routerLinkActive="is-active">
+        <span class="ring" [style.background]="taskRing()"><span>{{ (tasks.progress() * 100).toFixed(0) }}</span></span>
+        <span>Detyrat ditore</span>
+        <span class="ratio">{{ tasks.doneCount() }}/{{ tasks.total() }}</span>
+      </a>
+    }
+  </div>
+</header>
+
+<main class="main">
+  <router-outlet />
+</main>

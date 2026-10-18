@@ -1,0 +1,56 @@
+.wide-gap {
+  gap: 32px;
+}
+
+.checklist {
+  gap: 6px;
+  padding: 16px;
+}
+
+.checklist-value {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.tasks {
+  min-width: 620px;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.issue {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  align-items: end;
+  height: 90px;
+  border-bottom: 1px solid var(--line);
+}
+
+.history-bar {
+  border-radius: 6px 6px 2px 2px;
+}
+
+.history-labels {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-neutral-700);
+}

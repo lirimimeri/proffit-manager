@@ -1,0 +1,134 @@
+<div class="pm-page">
+  <pm-page-header title="Dorëzimet & Blerjet"
+    subtitle="Porositë te furnitorët dhe marrja e mallit. Çdo dorëzim i konfirmuar rrit stokun dhe përditëson çmimet.">
+    <pm-filter-chips [options]="filters()" [(value)]="filter" label="Filtro porositë" />
+  </pm-page-header>
+
+  <section class="pm-tiles" style="--min: 180px">
+    @for (k of stats(); track k.label) {
+      <pm-stat-tile [label]="k.label" [value]="k.value" [valueTone]="k.tone" [note]="k.note" />
+    }
+  </section>
+
+  <div class="pm-columns">
+    <section class="list">
+      @for (p of visible(); track p.ref) {
+        @let s = supplierOf(p);
+        @let st = statusOf(p);
+        <button type="button" class="pm-card-button" [class.is-selected]="p.ref === selected().ref" (click)="select(p.ref)">
+          <pm-avatar [text]="initialsOf(s.name)" [tint]="supplierIndex(p)" />
+          <span class="who">
+            <span class="name">{{ s.name }} · {{ p.ref }}</span>
+            <span class="pm-muted small">{{ p.date }} · {{ p.lines.length }} artikuj</span>
+          </span>
+          <span class="right">
+            <span class="pm-strong small">{{ totalOf(p) | eurInt }}</span>
+            <pm-pill [tone]="st[1]">{{ st[0] }}</pm-pill>
+          </span>
+        </button>
+      } @empty {
+        <div class="pm-panel empty">Nuk ka porosi në këtë listë.</div>
+      }
+    </section>
+
+    @let d = detail();
+    <section class="pm-panel detail">
+      <div class="detail-head">
+        <pm-avatar [text]="d.initials" [tint]="d.index" [size]="52" />
+        <div class="who grow">
+          <h2>{{ d.s.name }} · {{ d.p.ref }}</h2>
+          <span class="pm-muted small">{{ d.meta }}</span>
+        </div>
+        <pm-pill [tone]="d.tone" [large]="true">{{ d.status }}</pm-pill>
+      </div>
+
+      @if (d.notices.length) {
+        <div class="pm-banner notices" [class]="'tone-' + d.noticeTone">
+          @for (n of d.notices; track n) {
+            <span class="notice"><span class="pm-dot"></span><span>{{ n }}</span></span>
+          }
+        </div>
+      }
+
+      @if (d.rc; as rc) {
+        <div class="pm-table-wrap">
+          <div class="recv recv-head"><span>Artikulli</span><span class="pm-num">Porositur</span><span class="center">Marrë</span><span class="pm-num">Çmimi në faturë</span><span class="center">Dëm</span></div>
+          @for (l of d.lines; track l.name; let j = $index) {
+            <div class="recv recv-row">
+              <span class="item">
+                <span class="pm-strong">{{ l.name }} · {{ l.unit }}</span>
+                <span class="tags">
+                  @for (t of l.tags; track t.text) {
+                    <pm-pill [tone]="t.tone">{{ t.text }}</pm-pill>
+                  }
+                </span>
+              </span>
+              <span class="pm-num tone-neutral">{{ l.orderedQty | qty }}</span>
+              <pm-qty-stepper [value]="rc.lines[j].receivedQty" (valueChange)="setLine(j, { receivedQty: $event })" [step]="l.unit === 'copë' ? 10 : 1" label="Sasia e marrë" />
+              <input class="pm-input price" inputmode="decimal" aria-label="Çmimi në faturë" [value]="price(rc.lines[j].invoicePrice)" (change)="setInvoicePrice(j, $any($event.target).value)" />
+              <span class="center"><mat-checkbox aria-label="I dëmtuar" [checked]="rc.lines[j].damaged" (change)="setLine(j, { damaged: $event.checked })" /></span>
+            </div>
+          }
+        </div>
+        <div class="pm-row">
+          <button matButton="outlined" (click)="pickPhoto()">{{ rc.photo ? '✓ ' + rc.photo : 'Fotografo faturën' }}</button>
+          <input #photo type="file" accept="image/*,.pdf" hidden (change)="onPhoto(photo)" />
+          <span class="pm-note">Ruhet si provë për mosmarrëveshje me furnitorin.</span>
+        </div>
+        @if (invoice(); as inv) {
+          <div class="pay">
+            <div class="who grow"><span class="pm-note">{{ inv.label }}</span><span class="pay-total">{{ inv.total | eurInt }}</span></div>
+            <button matButton="outlined" (click)="receiving.set(null)">Anulo</button>
+            <button matButton="filled" (click)="confirm()">Konfirmo marrjen</button>
+          </div>
+        }
+      } @else {
+        <div class="pm-table-wrap">
+          <table class="pm-table">
+            <thead><tr><th>Artikulli</th><th class="pm-num">Porositur</th><th class="pm-num">Marrë</th><th class="pm-num">Çmimi</th><th class="pm-num">Totali</th></tr></thead>
+            <tbody>
+              @for (l of d.lines; track l.name) {
+                <tr>
+                  <td>
+                    <div class="pm-strong">{{ l.name }}</div>
+                    @if (l.tags.length) {
+                      <div class="tags">
+                        @for (t of l.tags; track t.text) {
+                          <pm-pill [tone]="t.tone">{{ t.text }}</pm-pill>
+                        }
+                      </div>
+                    }
+                  </td>
+                  <td class="pm-num">{{ l.orderedQty | qty: l.unit }}</td>
+                  <td class="pm-num pm-strong" [class.tone-crit]="l.short">{{ l.receivedQty !== undefined ? (l.receivedQty | qty: l.unit) : '—' }}</td>
+                  <td class="pm-num">{{ l.price | eur }}/{{ l.unit }}</td>
+                  <td class="pm-num pm-strong">{{ l.total | eurInt }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="pm-spread center-y">
+          <span class="pm-muted small">{{ d.footer }}</span>
+          @if (d.open) {
+            <button matButton="filled" (click)="startReceive()">Fillo marrjen e mallit</button>
+          }
+        </div>
+      }
+    </section>
+  </div>
+
+  <section class="pm-panel">
+    <div class="pm-spread">
+      <h3>Blerjet sipas furnitorit · tetor</h3>
+      <span class="pm-muted small">{{ monthTotal() }}</span>
+    </div>
+    @for (b of bySupplier(); track b.name) {
+      <div class="by-sup">
+        <span class="pm-strong">{{ b.name }}</span>
+        <pm-meter [value]="b.share" [height]="12" [fill]="tints[b.index][1]" />
+        <span class="pm-num pm-strong">{{ b.value | eurInt }}</span>
+      </div>
+    }
+  </section>
+</div>

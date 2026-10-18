@@ -1,0 +1,68 @@
+.list {
+  flex: 1 1 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.small {
+  font-size: 13px;
+}
+
+.right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.detail {
+  flex: 1.6 1 480px;
+  gap: 20px;
+  padding: 24px;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  h2 {
+    font-size: 24px;
+  }
+}
+
+.grow {
+  flex: 1;
+}
+
+.dot {
+  margin-top: 5px;
+}
+
+.inherit {
+  color: inherit;
+  font-weight: 600;
+}
+
+.sub {
+  margin-bottom: 8px;
+}
+
+.delivery {
+  grid-template-columns: 90px 1fr auto auto;
+  gap: 12px;
+}

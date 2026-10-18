@@ -1,0 +1,154 @@
+.list {
+  flex: 1 1 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.small {
+  font-size: 13px;
+}
+
+.right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.empty {
+  text-align: center;
+  color: var(--color-neutral-700);
+}
+
+.detail {
+  flex: 1.6 1 480px;
+  gap: 18px;
+}
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+
+  h2 {
+    font-size: 22px;
+  }
+}
+
+.grow {
+  flex: 1;
+}
+
+.notices {
+  flex-direction: column;
+  gap: 6px;
+
+  &.tone-warn {
+    color: var(--warn-fg);
+  }
+  &.tone-accent {
+    color: var(--color-accent-800);
+  }
+}
+
+.notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+
+  .pm-dot {
+    width: 7px;
+    height: 7px;
+    margin-top: 6px;
+    background: currentColor;
+  }
+}
+
+.recv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 128px 96px 44px;
+  gap: 10px;
+  align-items: center;
+  min-width: 520px;
+}
+
+.recv-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-neutral-700);
+}
+
+.recv-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  text-align: center;
+}
+
+.price {
+  text-align: right;
+  padding: 5px 8px;
+}
+
+.pay {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-bg);
+}
+
+.pay-total {
+  font-weight: 700;
+  font-size: 22px;
+}
+
+.center-y {
+  align-items: center;
+}
+
+.by-sup {
+  display: grid;
+  grid-template-columns: 120px 1fr 90px;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+}

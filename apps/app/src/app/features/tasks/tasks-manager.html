@@ -1,0 +1,80 @@
+<div class="pm-page">
+  <pm-page-header eyebrow="Detyrat ditore · drejtpërdrejt" title="Lista e hapjes" [large]="true"
+    subtitle="Turni i hapjes 07:00–15:00 · dyert 09:30 · menaxheri në detyrë Daniel Ortega">
+    <button matButton="outlined" (click)="editTemplate()">Ndrysho shabllonin</button>
+  </pm-page-header>
+
+  <section class="pm-tiles" style="--min: 220px">
+    @for (c of checklists(); track c.name) {
+      <div class="pm-panel checklist">
+        <span class="pm-strong">{{ c.name }}</span>
+        <span class="checklist-value">{{ c.value }}</span>
+        <pm-meter [value]="c.share" [height]="6" />
+        <span class="pm-small pm-strong" [class]="c.crit ? 'tone-crit' : 'tone-accent'">{{ c.note }}</span>
+      </div>
+    }
+  </section>
+
+  <div class="pm-columns wide-gap">
+    <section class="pm-panel pm-col-main pm-table-wrap">
+      <table class="pm-table tasks">
+        <thead><tr><th>Detyra</th><th>Caktuar</th><th>Afati</th><th>Statusi</th></tr></thead>
+        <tbody>
+          @for (r of rows(); track r.task.id) {
+            <tr>
+              <td>
+                <div class="pm-strong">{{ r.task.title }}</div>
+                <div class="pm-sub">{{ r.task.category }} · përparësi {{ priorityLabel[r.task.priority] }}</div>
+                @if (r.task.note) {
+                  <div class="pm-small">Shënim: {{ r.task.note }}</div>
+                }
+                @if (r.task.issue; as issue) {
+                  <div class="pm-small pm-strong tone-crit">Problem: {{ issue.type }}{{ issue.note ? ' · ' + issue.note : '' }}</div>
+                }
+              </td>
+              <td class="nowrap">{{ r.task.assignee }}</td>
+              <td>{{ r.task.due }}</td>
+              <td><pm-pill [tone]="r.tone">{{ r.status }}</pm-pill></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <aside class="pm-col-side side">
+      <section class="pm-panel">
+        <h3>Problemet e raportuara</h3>
+        @for (i of issues(); track $index) {
+          <div class="issue">
+            <span class="pm-eyebrow tone-crit pm-strong">{{ i.type }}</span>
+            <span class="pm-strong">{{ i.taskTitle }}</span>
+            <span class="pm-small">{{ i.note }}</span>
+            <span class="pm-note">{{ i.by }} · {{ i.at }}</span>
+          </div>
+        } @empty {
+          <p class="pm-muted pm-small">Asgjë e raportuar këtë turn. Raportet nga lista e stafit shfaqen këtu.</p>
+        }
+      </section>
+
+      <section class="pm-panel">
+        <h3>Lista e hapjes · 7 ditët e fundit</h3>
+        <div class="history">
+          @for (h of history(); track h.day) {
+            <div class="history-bar" [title]="h.day + ': ' + h.pct + '% e përfunduar'" [style.height.%]="h.pct > 4 ? h.pct : 4" [style.background]="h.color"></div>
+          }
+        </div>
+        <div class="history-labels">
+          @for (h of history(); track h.day) {
+            <span>{{ h.day }}<br />{{ h.pct }}%</span>
+          }
+        </div>
+      </section>
+
+      <section class="pm-panel">
+        <mat-checkbox [checked]="session.checklistFirst()" (change)="session.checklistFirst.set($event.checked)">
+          Shfaq listën e hapjes së pari kur stafi hyn gjatë turnit
+        </mat-checkbox>
+      </section>
+    </aside>
+  </div>
+</div>

@@ -1,0 +1,138 @@
+:host {
+  display: flex;
+  flex-direction: column;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: auto;
+}
+
+.title {
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.small {
+  font-size: 13px;
+}
+
+.body {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 132px 88px;
+  gap: 12px;
+  align-items: center;
+
+  @media (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr) 120px;
+    > :nth-child(2),
+    > :nth-child(4) {
+      display: none;
+    }
+  }
+}
+
+.grid-head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-neutral-700);
+}
+
+.grid-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+
+  &.is-empty {
+    opacity: 0.6;
+  }
+}
+
+.name {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  .pm-note {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+}
+
+.center {
+  text-align: center;
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--color-bg);
+}
+
+.sum {
+  display: flex;
+  flex-direction: column;
+  margin-right: auto;
+}
+
+.sum-value {
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+
+.done {
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.check {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--color-accent-100);
+  color: var(--color-accent-700);
+}
+
+.done-title {
+  font-weight: 700;
+  font-size: 22px;
+}
+
+.end {
+  display: flex;
+  justify-content: flex-end;
+}

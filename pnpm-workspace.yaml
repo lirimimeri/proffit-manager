@@ -1,0 +1,10 @@
+packages:
+  - 'apps/*'
+  - 'libs/**'
+autoInstallPeers: true
+onlyBuiltDependencies:
+  - nx
+  - esbuild
+  - lmdb
+  - '@parcel/watcher'
+  - msgpackr-extract

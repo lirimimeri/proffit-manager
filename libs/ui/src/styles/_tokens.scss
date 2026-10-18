@@ -1,0 +1,75 @@
+// Design tokens from the Claude Design export (design/proffitmanager.dc.html).
+// Every color, radius and shadow in the app comes from these variables.
+
+@mixin tokens {
+  --color-bg: #f5f7fa;
+  --surface: #ffffff;
+  --color-surface: #eef1f5;
+  --color-text: #1d2330;
+
+  --color-accent: #1f6b45;
+  --color-accent-100: #eaf4ee;
+  --color-accent-200: #d3e8db;
+  --color-accent-300: #acd2ba;
+  --color-accent-400: #74b08b;
+  --color-accent-500: #2f8a5a;
+  --color-accent-600: #185a3a;
+  --color-accent-700: #12482e;
+  --color-accent-800: #0d3622;
+  --color-accent-900: #082417;
+
+  --color-neutral-100: #f6f7f9;
+  --color-neutral-200: #e9ecf1;
+  --color-neutral-300: #d5dae2;
+  --color-neutral-400: #b6bdc8;
+  --color-neutral-500: #959dab;
+  --color-neutral-600: #77808f;
+  --color-neutral-700: #5b6372;
+  --color-neutral-800: #414857;
+  --color-neutral-900: #2b313d;
+
+  --line: color-mix(in srgb, #1d2330 9%, transparent);
+  --line-strong: color-mix(in srgb, #1d2330 18%, transparent);
+  --color-divider: color-mix(in srgb, #1d2330 16%, transparent);
+
+  --warn: #c98a10;
+  --warn-bg: #fdf3dc;
+  --warn-fg: #7a4a00;
+  --crit: #d2452c;
+  --crit-bg: #fdeae5;
+  --crit-fg: #a1260f;
+
+  // Menu-engineering "puzzle" quadrant.
+  --puzzle: #8a4fa0;
+  --puzzle-bg: #f3e8f6;
+  --puzzle-fg: #6b2d7a;
+
+  // Expense categories.
+  --cat-staff: #2f8a5a;
+  --cat-rent: #3b63c4;
+  --cat-util: #14807e;
+  --cat-ops: #8a4fa0;
+  --cat-admin: #b8692a;
+
+  // Pill backgrounds for selected / idle filter chips.
+  --chip-on: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --chip-off: color-mix(in srgb, var(--color-text) 4%, transparent);
+
+  --font: 'Archivo', system-ui, sans-serif;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --shadow-sm: 0 1px 2px color-mix(in srgb, #1d2330 10%, transparent);
+  --shadow-md: 0 4px 14px color-mix(in srgb, #1d2330 8%, transparent);
+  --shadow-lg: 0 16px 40px color-mix(in srgb, #1d2330 14%, transparent);
+}

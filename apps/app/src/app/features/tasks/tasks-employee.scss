@@ -1,0 +1,150 @@
+.employee {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.date {
+  font-size: 13px;
+  color: var(--color-neutral-800);
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+h1 {
+  margin-top: 4px;
+}
+
+.progress {
+  gap: 8px;
+}
+
+.pct {
+  font-weight: 700;
+  font-size: 28px;
+}
+
+.filter {
+  align-self: flex-start;
+  --mat-button-toggle-height: 44px;
+  --mat-button-toggle-label-text-size: 14px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.item {
+  border-bottom: 1px solid var(--line);
+  transition: background 200ms;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &.is-done {
+    background: var(--color-accent-100);
+  }
+}
+
+.tap {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  padding: 14px 16px;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  align-items: start;
+}
+
+.box {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 2px solid var(--color-text);
+  background: var(--color-bg);
+  display: grid;
+  place-items: center;
+  color: var(--color-bg);
+  transition: background 150ms;
+
+  &.is-overdue {
+    border-color: var(--crit);
+  }
+
+  .is-done & {
+    border-color: var(--color-accent);
+    background: var(--color-accent);
+  }
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+
+  .is-done & {
+    text-decoration: line-through;
+    color: var(--color-neutral-700);
+  }
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--color-neutral-800);
+  align-items: center;
+}
+
+.small {
+  font-size: 13px;
+}
+
+.note {
+  padding: 0 16px 16px 66px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  mat-form-field {
+    --mat-form-field-container-height: 48px;
+    --mat-form-field-container-text-size: 16px;
+    --mat-form-field-outlined-container-color: #fff;
+  }
+
+  @media (max-width: 480px) {
+    padding-left: 16px;
+  }
+}
+
+.big {
+  --mat-button-filled-container-height: 48px;
+  --mat-button-outlined-container-height: 48px;
+}
+
+.report {
+  --mat-button-outlined-container-height: 56px;
+  --mat-button-outlined-label-text-size: 16px;
+  justify-content: flex-start;
+  gap: 10px;
+}
