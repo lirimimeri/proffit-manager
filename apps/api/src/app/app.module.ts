@@ -6,6 +6,7 @@ import { AuthModule } from '../auth/auth.module';
 import { parseEnv } from '../config/env';
 import { DbModule } from '../db/db.module';
 import { MenuModule } from '../menu/menu.module';
+import { SuppliersModule } from '../suppliers/suppliers.module';
 import { HealthController } from './health.controller';
 
 @Module({
@@ -21,6 +22,7 @@ import { HealthController } from './health.controller';
     DbModule,
     AuthModule,
     MenuModule,
+    SuppliersModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

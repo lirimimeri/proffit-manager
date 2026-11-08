@@ -10,6 +10,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -17,6 +18,19 @@ import {
 // organization taken from the access token (see `CurrentUser`).
 
 export const roleEnum = pgEnum('role', ['owner', 'manager', 'employee']);
+export const alertLevelEnum = pgEnum('alert_level', ['warn', 'crit']);
+export const ingredientStatusEnum = pgEnum('ingredient_status', [
+  'ok',
+  'low',
+  'crit',
+  'exp',
+]);
+export const deliveryStatusEnum = pgEnum('delivery_status', [
+  'ok',
+  'late',
+  'pending',
+  'sent',
+]);
 
 const createdAt = () =>
   timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -151,5 +165,137 @@ export const recipeLines = pgTable(
       columns: [t.orgId, t.menuItemId],
       foreignColumns: [menuItems.orgId, menuItems.id],
     }).onDelete('cascade'),
+  ],
+);
+
+// ---- Suppliers ----
+// A supplier and its catalogue are global: many organizations buy from the same
+// supplier. What belongs to an organization is the relationship (terms, prices
+// paid, deliveries). Every buyer–supplier row carries both `org_id` and
+// `supplier_id`, so a future supplier portal can list its customers' orders.
+
+/** A supplier in the shared directory. */
+export const suppliers = pgTable('supplier', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** Used in URLs (`/suppliers?s=premio`) and as `Supplier.id` in the API contract. */
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  category: text('category').notNull(),
+  phone: text('phone').notNull().default(''),
+  /** The supplier's own organization once it signs in to the platform (future portal). */
+  accountOrgId: uuid('account_org_id').references(() => organizations.id, {
+    onDelete: 'set null',
+  }),
+  /** Null for platform-curated entries; otherwise the organization that added it. */
+  createdByOrgId: uuid('created_by_org_id').references(() => organizations.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: createdAt(),
+});
+
+/** What a supplier sells. Prices are per organization (`org_product`). */
+export const supplierProducts = pgTable(
+  'supplier_product',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    supplierId: uuid('supplier_id')
+      .notNull()
+      .references(() => suppliers.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    unit: text('unit').notNull(),
+  },
+  (t) => [unique().on(t.supplierId, t.name)],
+);
+
+/** An organization buys from a supplier: its contact, terms and standing. */
+export const orgSuppliers = pgTable(
+  'org_supplier',
+  {
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    supplierId: uuid('supplier_id')
+      .notNull()
+      .references(() => suppliers.id, { onDelete: 'cascade' }),
+    contact: text('contact').notNull().default(''),
+    paymentTerms: text('payment_terms').notNull().default(''),
+    deliveryDays: text('delivery_days').notNull().default(''),
+    /** Customer since, e.g. "2019". */
+    since: text('since').notNull().default(''),
+    position: integer('position').notNull().default(0),
+    // Stored until deliveries and price history can derive them.
+    spend30d: numeric('spend_30d', { precision: 12, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    onTimePct: integer('on_time_pct').notNull().default(100),
+    alertLevel: alertLevelEnum('alert_level'),
+    alertText: text('alert_text'),
+    alertLinksToImpact: boolean('alert_links_to_impact'),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.supplierId] })],
+);
+
+/** A product an organization buys, at the price it pays. Also its ingredient list. */
+export const orgProducts = pgTable(
+  'org_product',
+  {
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => supplierProducts.id, { onDelete: 'cascade' }),
+    /** Denormalized so the relationship can be required (composite FK below). */
+    supplierId: uuid('supplier_id').notNull(),
+    unitPrice: numeric('unit_price', {
+      precision: 10,
+      scale: 4,
+      mode: 'number',
+    }).notNull(),
+    /** Price change over the last 30 days, in percent. */
+    changePct: numeric('change_pct', { precision: 6, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    /** Set when listed under the supplier; orders the list. */
+    itemPosition: integer('item_position'),
+    /** Set when tracked as an ingredient; orders the ingredient list. */
+    ingredientPosition: integer('ingredient_position'),
+    /** Menu item ids that use this ingredient. */
+    usedIn: text('used_in').array().notNull().default([]),
+    ingredientStatus: ingredientStatusEnum('ingredient_status'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.productId] }),
+    foreignKey({
+      columns: [t.orgId, t.supplierId],
+      foreignColumns: [orgSuppliers.orgId, orgSuppliers.supplierId],
+    }).onDelete('cascade'),
+  ],
+);
+
+/** Recent deliveries from a supplier to an organization. */
+export const supplierDeliveries = pgTable(
+  'supplier_delivery',
+  {
+    orgId: uuid('org_id').notNull(),
+    supplierId: uuid('supplier_id').notNull(),
+    ref: text('ref').notNull(),
+    /** Display label for now, e.g. "12 Tet". */
+    date: text('date').notNull(),
+    amount: numeric('amount', {
+      precision: 12,
+      scale: 2,
+      mode: 'number',
+    }).notNull(),
+    status: deliveryStatusEnum('status').notNull(),
+    position: integer('position').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orgId, t.ref] }),
+    foreignKey({
+      columns: [t.orgId, t.supplierId],
+      foreignColumns: [orgSuppliers.orgId, orgSuppliers.supplierId],
+    }).onDelete('cascade'),
+    index('supplier_delivery_supplier_idx').on(t.supplierId),
   ],
 );
