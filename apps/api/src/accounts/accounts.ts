@@ -4,12 +4,15 @@ import { MIN_PASSWORD_LENGTH, hashPassword } from '../auth/password';
 import type { Db } from '../db/db';
 import { memberships, organizations, users } from '../db/schema';
 
-// Account provisioning shared by the seed and the create-account CLI. The admin
-// dashboard will call these from /admin endpoints later.
+// Account provisioning shared by the seed, the create-account CLI and `/api/admin`.
+
+/** Invalid provisioning input; `/api/admin` answers it with 400. */
+export class AccountError extends Error {}
 
 export interface NewAccount {
   email: string;
-  password: string;
+  /** Required when the email has no account yet; ignored otherwise. */
+  password?: string;
   name: string;
   /** Defaults to the first word of `name`. */
   firstName?: string;
@@ -55,7 +58,7 @@ export async function addMember(
 ): Promise<string> {
   const email = normalizeEmail(account.email);
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
-    throw new Error(`Invalid email: ${account.email}`);
+    throw new AccountError(`Invalid email: ${account.email}`);
 
   return db.transaction(async (tx) => {
     let [user] = await tx
@@ -63,8 +66,9 @@ export async function addMember(
       .from(users)
       .where(eq(users.email, email));
     if (!user) {
-      if (account.password.length < MIN_PASSWORD_LENGTH)
-        throw new Error(
+      const password = account.password ?? '';
+      if (password.length < MIN_PASSWORD_LENGTH)
+        throw new AccountError(
           `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
         );
       const name = account.name.trim();
@@ -72,7 +76,7 @@ export async function addMember(
         .insert(users)
         .values({
           email,
-          passwordHash: await hashPassword(account.password),
+          passwordHash: await hashPassword(password),
           name,
           firstName: account.firstName ?? name.split(/\s+/)[0],
           shortName: account.shortName ?? defaultShortName(name),
@@ -98,4 +102,18 @@ export async function addMember(
       });
     return user.id;
   });
+}
+
+/** Grants or removes platform admin rights (`/api/admin`). Returns false if no user has this email. */
+export async function setSuperadmin(
+  db: Db,
+  email: string,
+  superadmin: boolean,
+): Promise<boolean> {
+  const rows = await db
+    .update(users)
+    .set({ superadmin })
+    .where(eq(users.email, normalizeEmail(email)))
+    .returning({ id: users.id });
+  return rows.length > 0;
 }

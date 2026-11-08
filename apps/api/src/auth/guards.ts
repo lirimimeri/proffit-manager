@@ -1,5 +1,6 @@
 import {
   ForbiddenException,
+  Inject,
   Injectable,
   UnauthorizedException,
   type CanActivate,
@@ -8,10 +9,14 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Role } from '@pm/models';
+import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
+import { DB, type Db } from '../db/db';
+import { users } from '../db/schema';
 import {
   IS_PUBLIC,
   ROLES,
+  SUPERADMIN,
   toAuthUser,
   type AccessClaims,
   type AuthUser,
@@ -61,6 +66,36 @@ export class RolesGuard implements CanActivate {
     if (!roles?.length) return true;
     const user = ctx.switchToHttp().getRequest<AuthedRequest>().user;
     if (!user || !roles.includes(user.role)) throw new ForbiddenException();
+    return true;
+  }
+}
+
+/**
+ * Global guard: enforces @SuperAdmin(). The token claim is only a hint; the flag is
+ * re-read from the database so revoking it or disabling the user applies at once.
+ */
+@Injectable()
+export class SuperAdminGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    @Inject(DB) private readonly db: Db,
+  ) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    if (
+      !this.reflector.getAllAndOverride<boolean>(SUPERADMIN, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ])
+    )
+      return true;
+    const user = ctx.switchToHttp().getRequest<AuthedRequest>().user;
+    if (!user?.superadmin) throw new ForbiddenException();
+    const [row] = await this.db
+      .select({ superadmin: users.superadmin, disabled: users.disabled })
+      .from(users)
+      .where(eq(users.id, user.userId));
+    if (!row?.superadmin || row.disabled) throw new ForbiddenException();
     return true;
   }
 }

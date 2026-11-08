@@ -1,14 +1,23 @@
-// Creates an account until the admin dashboard exists.
+// Creates an account from the command line. Mostly for bootstrapping: once a
+// superadmin exists, `/api/admin` does the same over HTTP.
 //
 //   pnpm exec nx run api:create-account --email=ana@example.com --name="Ana Ruiz" --role=owner \
 //     --org="Casa Ana"            # creates a new organization, or
 //     --org-id=<uuid>             # adds the user to an existing one
-//   Optional: --title="Pronare" --locations=ruzafa,cabanyal
+//   Optional: --title="Pronare" --locations=ruzafa,cabanyal --superadmin
 //   The password is read from ACCOUNT_PASSWORD, or prompted for.
+//
+//   pnpm exec nx run api:create-account --email=ana@example.com --superadmin
+//     grants platform admin rights to an existing user (--revoke-superadmin removes them).
+//     A superadmin still needs a membership to sign in.
 import type { Role } from '@pm/models';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
-import { addMember, createOrganization } from '../accounts/accounts';
+import {
+  addMember,
+  createOrganization,
+  setSuperadmin,
+} from '../accounts/accounts';
 import { loadDotEnv } from '../config/env';
 import { createDb } from '../db/db';
 
@@ -35,8 +44,33 @@ async function main() {
       'org-id': { type: 'string' },
       title: { type: 'string' },
       locations: { type: 'string' },
+      superadmin: { type: 'boolean' },
+      'revoke-superadmin': { type: 'boolean' },
     },
   });
+  const url = process.env['DATABASE_URL'];
+  if (!url) throw new Error('DATABASE_URL is required');
+
+  // Only change the flag of an existing user.
+  if (!values.role && !values.org && !values['org-id']) {
+    if (!values.email || values.superadmin === values['revoke-superadmin'])
+      throw new Error(
+        'Usage: --email and exactly one of --superadmin or --revoke-superadmin',
+      );
+    const { db, pool } = createDb(url);
+    try {
+      const grant = !!values.superadmin;
+      if (!(await setSuperadmin(db, values.email, grant)))
+        throw new Error(`No user with email ${values.email}`);
+      console.log(
+        `${values.email} is ${grant ? 'now' : 'no longer'} a superadmin`,
+      );
+    } finally {
+      await pool.end();
+    }
+    return;
+  }
+
   const role = values.role as Role;
   if (
     !values.email ||
@@ -48,9 +82,6 @@ async function main() {
       'Usage: --email --name --role=owner|manager|employee and exactly one of --org or --org-id',
     );
   }
-  const url = process.env['DATABASE_URL'];
-  if (!url) throw new Error('DATABASE_URL is required');
-
   const password = await readPassword();
   const { db, pool } = createDb(url);
   try {
@@ -66,8 +97,10 @@ async function main() {
         locationIds: values.locations?.split(',').map((s) => s.trim()),
       },
     );
+    if (values.superadmin) await setSuperadmin(db, values.email, true);
     console.log(
-      `Account ready: user ${userId} is ${role} in organization ${orgId}`,
+      `Account ready: user ${userId} is ${role} in organization ${orgId}` +
+        (values.superadmin ? ', and a superadmin' : ''),
     );
   } finally {
     await pool.end();

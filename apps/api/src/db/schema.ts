@@ -67,6 +67,12 @@ export const users = pgTable('app_user', {
   /** Short name used on task assignments, e.g. "Lucía R.". */
   shortName: text('short_name').notNull(),
   disabled: boolean('disabled').notNull().default(false),
+  /**
+   * Platform operator: may call `/api/admin`. Not an organization role, and it
+   * grants nothing inside an organization; tenant data still needs a membership.
+   */
+  superadmin: boolean('superadmin').notNull().default(false),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   createdAt: createdAt(),
 });
 

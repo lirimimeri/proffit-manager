@@ -1,0 +1,85 @@
+<a routerLink="/organizations" class="back">← Organizatat</a>
+
+@if (org.error()) {
+  <p class="pm-banner tone-crit" role="alert">Organizata nuk u gjet ose nuk u ngarkua.</p>
+} @else if (org.value(); as o) {
+  <pm-page-header [title]="o.name" eyebrow="Organizata" [subtitle]="'Krijuar më ' + (o.createdAt | date: 'd MMMM y')">
+    <button matButton="filled" type="button" (click)="addMember(o)">Shto anëtar</button>
+  </pm-page-header>
+
+  <div class="pm-tiles">
+    <div class="pm-fact"><span class="pm-fact__label">Anëtarë</span><span class="pm-fact__value">{{ o.memberCount | int }}</span></div>
+    <div class="pm-fact"><span class="pm-fact__label">Lokacione</span><span class="pm-fact__value">{{ o.locations.length | int }}</span></div>
+    <div class="pm-fact">
+      <span class="pm-fact__label">Hyrja e fundit</span>
+      <span class="pm-fact__value">{{ o.lastLoginAt ? (o.lastLoginAt | date: 'd MMM y, HH:mm') : 'Asnjëherë' }}</span>
+    </div>
+    <div class="pm-fact"><span class="pm-fact__label">ID</span><span class="pm-fact__value id">{{ o.id }}</span></div>
+  </div>
+
+  <section class="pm-panel">
+    <h2>Anëtarët</h2>
+    <div class="pm-table-wrap">
+      <table class="pm-table">
+        <thead>
+          <tr>
+            <th>Emri</th>
+            <th>Roli</th>
+            <th>Lokacionet</th>
+            <th>Hyrja e fundit</th>
+            <th>Gjendja</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of o.members; track m.id) {
+            <tr [class.is-disabled]="m.disabled">
+              <td>
+                {{ m.name }}
+                @if (m.superadmin) {
+                  <pm-pill tone="puzzle">Superadmin</pm-pill>
+                }
+                <div class="pm-sub">{{ m.email }}{{ m.title ? ' · ' + m.title : '' }}</div>
+              </td>
+              <td><pm-pill [tone]="roleTone[m.role]">{{ roleLabel[m.role] }}</pm-pill></td>
+              <td>{{ locationLabels(m, o) }}</td>
+              <td>
+                @if (m.lastLoginAt) {
+                  {{ m.lastLoginAt | date: 'd MMM y, HH:mm' }}
+                } @else {
+                  <span class="pm-sub">Asnjëherë</span>
+                }
+              </td>
+              <td>
+                <pm-pill [tone]="m.disabled ? 'crit' : 'accent'">{{ m.disabled ? 'Çaktivizuar' : 'Aktiv' }}</pm-pill>
+              </td>
+              <td class="actions">
+                @if (m.id !== myId()) {
+                  <button matButton="outlined" type="button" [disabled]="busyUser() === m.id" (click)="toggleDisabled(m)">
+                    {{ m.disabled ? 'Aktivizo' : 'Çaktivizo' }}
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="pm-sub">Ende pa anëtarë.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="pm-sub note">Çaktivizimi vlen për përdoruesin në të gjitha organizatat dhe mbyll seancat e tij.</p>
+  </section>
+
+  <section class="pm-panel">
+    <h2>Lokacionet</h2>
+    @for (l of o.locations; track l.id) {
+      <div class="pm-list-row loc"><span>{{ l.label }}</span><span class="pm-sub">{{ l.id }}</span></div>
+    } @empty {
+      <p class="pm-sub">Ende pa lokacione. Restoranti i shton vetë në aplikacion.</p>
+    }
+  </section>
+} @else {
+  <p class="pm-sub">Duke ngarkuar…</p>
+}

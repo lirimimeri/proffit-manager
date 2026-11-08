@@ -1,14 +1,19 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { eq } from 'drizzle-orm';
-import { addMember } from '../accounts/accounts';
+import {
+  addMember,
+  createOrganization,
+  setSuperadmin,
+} from '../accounts/accounts';
 import type { Env } from '../config/env';
 import type { Db } from '../db/db';
-import { memberships, refreshTokens, users } from '../db/schema';
+import { memberships, menuItems, refreshTokens, users } from '../db/schema';
 import { DEMO_EMAILS, seedDemo } from '../db/seed-demo';
+import { MenuService } from '../menu/menu.service';
 import { createTestDb } from '../testing/test-db';
-import type { AccessClaims } from './auth-user';
+import { toAuthUser, type AccessClaims } from './auth-user';
 import { AuthService, initials } from './auth.service';
 
 const PASSWORD = 'correct-horse';
@@ -208,6 +213,134 @@ describe('AuthService', () => {
           locationIds: null,
         }),
       ).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+  });
+
+  describe('superadmin', () => {
+    afterAll(() => setSuperadmin(db, DEMO_EMAILS.owner, false));
+
+    it('is carried in the token and the session only when set on the user', async () => {
+      const plain = await auth.login(DEMO_EMAILS.owner, PASSWORD);
+      const plainClaims = await jwt.verifyAsync<AccessClaims>(plain.accessToken);
+      expect(plainClaims.sa).toBeUndefined();
+      expect((await auth.session(toAuthUser(plainClaims))).superadmin).toBe(
+        false,
+      );
+
+      await setSuperadmin(db, DEMO_EMAILS.owner, true);
+      const t = await auth.login(DEMO_EMAILS.owner, PASSWORD);
+      const claims = await jwt.verifyAsync<AccessClaims>(t.accessToken);
+      expect(claims).toMatchObject({ org: orgId, role: 'owner', sa: true });
+      expect(toAuthUser(claims).superadmin).toBe(true);
+      expect((await auth.session(toAuthUser(claims))).superadmin).toBe(true);
+    });
+  });
+
+  it('records the last login', async () => {
+    const before = new Date(Date.now() - 1000);
+    await auth.login(DEMO_EMAILS.manager, PASSWORD);
+    const [daniel] = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, DEMO_EMAILS.manager));
+    expect(daniel.lastLoginAt?.getTime()).toBeGreaterThan(before.getTime());
+  });
+
+  it('a disabled user can no longer refresh', async () => {
+    const t = await auth.login(DEMO_EMAILS.employee, PASSWORD);
+    await db
+      .update(users)
+      .set({ disabled: true })
+      .where(eq(users.email, DEMO_EMAILS.employee));
+    await expect(auth.refresh(t.refreshToken)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    await db
+      .update(users)
+      .set({ disabled: false })
+      .where(eq(users.email, DEMO_EMAILS.employee));
+  });
+
+  describe('several organizations', () => {
+    const EMAIL = 'marta@example.test';
+    let first: string;
+    let second: string;
+    let stranger: string;
+    const claimsOf = (t: { accessToken: string }) =>
+      jwt.verifyAsync<AccessClaims>(t.accessToken);
+
+    beforeAll(async () => {
+      first = await createOrganization(db, 'Casa Uno');
+      second = await createOrganization(db, 'Casa Dos');
+      stranger = await createOrganization(db, 'Casa Ajena');
+      const account = { email: EMAIL, password: PASSWORD, name: 'Marta Gil' };
+      await addMember(db, first, account, { role: 'manager' });
+      await addMember(db, second, account, { role: 'owner', title: 'Socia' });
+      await db.insert(menuItems).values([
+        { orgId: first, id: 'uno', name: 'Uno', shortName: 'Uno', category: 'X', price: 1 },
+        { orgId: second, id: 'dos', name: 'Dos', shortName: 'Dos', category: 'X', price: 2 },
+      ]);
+    });
+
+    it('lists the memberships and marks the current one', async () => {
+      const t = await auth.login(EMAIL, PASSWORD);
+      const me = toAuthUser(await claimsOf(t));
+      expect(me.orgId).toBe(first);
+      expect(await auth.memberships(me)).toEqual([
+        { orgId: first, name: 'Casa Uno', role: 'manager', title: '', current: true },
+        { orgId: second, name: 'Casa Dos', role: 'owner', title: 'Socia', current: false },
+      ]);
+    });
+
+    it('switching reissues tokens for the other organization, and tenant data follows', async () => {
+      const t = await auth.login(EMAIL, PASSWORD);
+      const me = toAuthUser(await claimsOf(t));
+      const switched = await auth.switchOrganization(me, t.refreshToken, second);
+      const claims = await claimsOf(switched);
+      expect(claims).toMatchObject({ org: second, role: 'owner' });
+
+      const menu = new MenuService(db);
+      expect((await menu.list(toAuthUser(claims).orgId)).map((i) => i.id)).toEqual(['dos']);
+      expect((await auth.session(toAuthUser(claims))).organization.name).toBe('Casa Dos');
+
+      // The new refresh token stays in the chosen organization.
+      const refreshed = await auth.refresh(switched.refreshToken);
+      expect((await claimsOf(refreshed)).org).toBe(second);
+      // And the next login lands there too.
+      expect((await claimsOf(await auth.login(EMAIL, PASSWORD))).org).toBe(second);
+    });
+
+    it('switching spends the old refresh token, like a refresh', async () => {
+      const t = await auth.login(EMAIL, PASSWORD);
+      const me = toAuthUser(await claimsOf(t));
+      const switched = await auth.switchOrganization(me, t.refreshToken, first);
+      await expect(
+        auth.switchOrganization(me, t.refreshToken, second),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      // Replaying it counted as theft: every session of the user is gone.
+      await expect(auth.refresh(switched.refreshToken)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+
+    it('refuses an organization without a membership and keeps the session', async () => {
+      const t = await auth.login(EMAIL, PASSWORD);
+      const me = toAuthUser(await claimsOf(t));
+      await expect(
+        auth.switchOrganization(me, t.refreshToken, stranger),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(auth.refresh(t.refreshToken)).resolves.toBeTruthy();
+    });
+
+    it("refuses someone else's refresh token", async () => {
+      const mine = await auth.login(EMAIL, PASSWORD);
+      const theirs = await auth.login(DEMO_EMAILS.manager, PASSWORD);
+      const me = toAuthUser(await claimsOf(mine));
+      await expect(
+        auth.switchOrganization(me, theirs.refreshToken, second),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      // Untouched: the owner can still use it.
+      await expect(auth.refresh(theirs.refreshToken)).resolves.toBeTruthy();
     });
   });
 

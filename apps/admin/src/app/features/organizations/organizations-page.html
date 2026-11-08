@@ -1,0 +1,60 @@
+<pm-page-header title="Organizatat" eyebrow="Platforma" subtitle="Restorantet në platformë, anëtarët dhe hyrja e fundit.">
+  <button matButton="filled" type="button" (click)="create()">Krijo organizatë</button>
+</pm-page-header>
+
+@let t = totals();
+<div class="pm-tiles">
+  <div class="pm-fact"><span class="pm-fact__label">Organizata</span><span class="pm-fact__value">{{ t.orgs | int }}</span></div>
+  <div class="pm-fact"><span class="pm-fact__label">Anëtarësime</span><span class="pm-fact__value">{{ t.members | int }}</span></div>
+  <div class="pm-fact">
+    <span class="pm-fact__label">Aktive këtë javë</span><span class="pm-fact__value">{{ t.activeWeek | int }}</span>
+  </div>
+</div>
+
+<section class="pm-panel">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="search">
+    <mat-label>Kërko sipas emrit</mat-label>
+    <input matInput type="search" [value]="query()" (input)="query.set($any($event.target).value)" />
+  </mat-form-field>
+
+  @if (orgs.error()) {
+    <p class="pm-banner tone-crit" role="alert">Organizatat nuk u ngarkuan.</p>
+  } @else if (orgs.isLoading() && !orgs.value().length) {
+    <p class="muted">Duke ngarkuar…</p>
+  } @else {
+    <div class="pm-table-wrap">
+      <table class="pm-table">
+        <thead>
+          <tr>
+            <th>Organizata</th>
+            <th class="num">Anëtarë</th>
+            <th>Krijuar</th>
+            <th>Hyrja e fundit</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of rows(); track o.id) {
+            <tr>
+              <td>
+                <a [routerLink]="['/organizations', o.id]">{{ o.name }}</a>
+              </td>
+              <td class="num">{{ o.memberCount | int }}</td>
+              <td>{{ o.createdAt | date: 'd MMM y' }}</td>
+              <td>
+                @if (o.lastLoginAt) {
+                  {{ o.lastLoginAt | date: 'd MMM y, HH:mm' }}
+                } @else {
+                  <span class="muted">Asnjëherë</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="muted">{{ query() ? 'Asnjë organizatë me këtë emër.' : 'Ende pa organizata.' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

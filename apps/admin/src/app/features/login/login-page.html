@@ -1,0 +1,54 @@
+<main class="login">
+  <form class="card pm-panel" (ngSubmit)="submit()" novalidate>
+    <pm-logo [size]="26" />
+    <div>
+      <h1>Administrimi</h1>
+      <p class="sub">Organizatat, përdoruesit dhe qasja në platformë.</p>
+    </div>
+
+    @if (expired() && !error()) {
+    <p class="notice" role="status">
+      Seanca përfundoi. Hyr përsëri për të vazhduar.
+    </p>
+    }
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Email</mat-label>
+      <input
+        matInput
+        type="email"
+        name="email"
+        autocomplete="username"
+        required
+        [ngModel]="email()"
+        (ngModelChange)="email.set($event)"
+      />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Fjalëkalimi</mat-label>
+      <input
+        matInput
+        type="password"
+        name="password"
+        autocomplete="current-password"
+        required
+        [ngModel]="password()"
+        (ngModelChange)="password.set($event)"
+      />
+    </mat-form-field>
+
+    @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <button
+      matButton="filled"
+      type="submit"
+      [disabled]="busy() || !email().trim() || !password()"
+    >
+      {{ busy() ? 'Duke hyrë…' : 'Hyr' }}
+    </button>
+
+  </form>
+</main>

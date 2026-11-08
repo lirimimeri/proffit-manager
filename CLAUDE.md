@@ -15,9 +15,11 @@ docker compose up -d                                      # Postgres 17 on local
 pnpm exec nx run api:db-migrate                           # apply apps/api/drizzle migrations
 pnpm exec nx run api:db-seed                              # Taberna Alba + one login per role (password: SEED_PASSWORD)
 pnpm exec nx serve app                                    # http://localhost:4200, also starts the API on :3000 (/api is proxied)
+pnpm exec nx serve admin                                  # http://localhost:4300, the superadmin app, also starts the API on :3000
 pnpm exec nx test api                                     # API tests on in-memory Postgres (PGlite), no Docker needed
 pnpm exec nx run api:db-generate --name=<change>          # after editing apps/api/src/db/schema.ts
-pnpm exec nx run api:create-account --email=… --name="…" --role=owner --org="…"   # until the admin dashboard exists
+pnpm exec nx run api:create-account --email=… --name="…" --role=owner --org="…" [--superadmin]   # bootstrap accounts
+pnpm exec nx run api:create-account --email=… --superadmin   # make an existing user a superadmin (--revoke-superadmin undoes it)
 pnpm exec nx run-many -t lint test build                  # what must pass before committing
 pnpm exec nx test models                                  # formulas + formatting (vitest)
 pnpm exec nx test ui                                      # pipes + components (vitest + analog)
@@ -42,6 +44,7 @@ Vercel serves **only the Angular app**; the API deploys separately to the user's
 | Project | Path | Notes |
 | --- | --- | --- |
 | `app` | `apps/app` | The management app: Angular 22, Material 3, zoneless, standalone components, signals |
+| `admin` | `apps/admin` | Platform admin app for superadmins (Angular, same stack and `@pm/ui` theme): organizations, members, disabling users. Port 4300, `/api` proxied to :3000. Not deployed to Vercel yet |
 | `api` | `apps/api` | NestJS 11 + Drizzle + Postgres. Global prefix `/api` |
 | `app-e2e` | `apps/app-e2e` | Playwright. `src/example.spec.ts` is still the generator stub and would fail |
 | `@pm/models` | `libs/shared/models` | Plain TypeScript: entities (also the API's response shapes, e.g. `MenuItem`, `Supplier`), business formulas, number formatting. Shared by app and API, so no Angular or Nest imports |
@@ -60,11 +63,15 @@ Inside `apps/app/src/app/`:
 Inside `apps/api/src/`:
 - `db/schema.ts` is the Drizzle schema. Migrations live in `apps/api/drizzle/` (generated, commit them). `db/seed-demo.ts` loads the demo; `db/migrate.ts` and `db/seed.ts` are the CLI entry points.
 - `auth/`: login, refresh rotation (reuse of a spent refresh token revokes all of the user's sessions), logout, `GET /me`. `JwtAuthGuard` and `RolesGuard` are global: every route needs a token unless `@Public()`, and `@Roles(...MANAGERS)` mirrors `managersOnly`.
-- `accounts/accounts.ts`: `createOrganization` and `addMember`, used by the seed and the `create-account` CLI (and later the admin dashboard).
+- `auth/` also: `GET /me/organizations` and `POST /auth/switch-organization` (org picker: rotates the refresh cookie and reissues tokens for another membership; login lands in the last-used org). `@SuperAdmin()` + global `SuperAdminGuard`: `app_user.superadmin` is a platform flag (claim `sa`, re-checked in the DB on every admin call), not an org role, and grants no tenant access.
+- `accounts/accounts.ts`: `createOrganization`, `addMember`, `setSuperadmin`, used by the seed, the `create-account` CLI and `admin/`.
+- `admin/`: `/api/admin` (superadmin only): list orgs with member count and last login, org detail, create an org with its first owner, add a member, `PATCH users/:id {disabled}` (also revokes refresh tokens). Targets come from the URL, never `CurrentUser().orgId`.
 - `menu/`: the first data domain.
 - `suppliers/`: suppliers and ingredients, read-only for now (see Conventions → Suppliers are shared).
 - `purchasing/`: purchase orders. Refs (`P-1042`…) come from `purchase_order_counter`, per organization. Creating an order prices lines from `org_product` (never from the client) and adds a `sent` row to `supplier_delivery`; receiving records quantities, invoice prices and damage, makes the invoice price the price paid (each change goes to `product_price_change`) and upserts the delivery row by ref. Older `supplier_delivery` rows are imported history, linked to an order via `purchase_order_id` when the refs match.
 - `testing/test-db.ts`: PGlite with all migrations, for service tests.
+
+Inside `apps/admin/src/app/`: `core/auth.service.ts` (same session model as the app, but signs out any account without `superadmin`), `core/admin-api.ts` (mutations; pages read with `httpResource`), `features/organizations` (list + create dialog) and `features/organization` (members, add-member dialog, disable/enable).
 
 Reserved names: `apps/web` is for the future **public marketing site**, and `apps/api` for the NestJS backend. Don't call the management app "web".
 
@@ -121,7 +128,7 @@ Roles come from the user's membership (`owner` and `manager` see everything; `em
 ## Roadmap
 
 1. **Backend, in slices.** Done: auth, accounts, menu, suppliers + ingredients, purchase orders. Next, one service at a time: supplier metrics (`spend30d`, `onTimePct`, `changePct`) and alerts derived from orders and `product_price_change` → stock (then receiving adds stock server-side) + sales import → expenses → tasks → alerts. Pattern: schema + migration, seed from `@pm/fixtures`, service tests on PGlite, the service moves into its feature with `httpResource` + `withData()`, screens unchanged, DTOs in `@pm/contracts`. Drop the `seed` import when done.
-2. **Admin dashboard:** a `superadmin` concept, `/admin` endpoints on top of `accounts.ts` (create orgs and users, usage metrics), and an admin route or app. Also an org picker for users with several memberships (login currently picks the oldest). Later: a **supplier portal** (`organization.kind` = supplier, linked via `supplier.account_org_id`) where suppliers see orders from all their restaurant customers, and merging duplicate restaurant-created suppliers.
+2. **Admin dashboard:** API done (superadmin flag, `/api/admin`, org switch endpoints) and `apps/admin` (list/create organizations, add members, disable users). Left: hosting for `apps/admin`, user search across orgs, the app-side org picker on `GET /me/organizations` + `POST /auth/switch-organization`, and per-request disabled checks (a disabled user's access token lives up to 15 min). Later: a **supplier portal** (`organization.kind` = supplier, linked via `supplier.account_org_id`) where suppliers see orders from all their restaurant customers, and merging duplicate restaurant-created suppliers.
 3. **Hosting:** the app is on Vercel; the API will run on the user's VPS (deferred). The API is env-configured (`DATABASE_URL`, `JWT_SECRET`, `API_PORT`/`PORT`, `CORS_ORIGINS`). The app calls `/api` on its own origin, so the simplest hookup is a Vercel rewrite `/api/:path*` → `https://<vps>/api/:path*` (same-origin, so the `SameSite=lax` refresh cookie and no-CORS setup keep working). **Until then the Vercel deployment cannot sign in.**
 4. **Phase-2 screens** that are placeholders today: Inventory, Reports, Settings. These actions also only show a toast for now: record a delivery, add an ingredient, menu builder, edit task templates.
 5. **Public site:** `apps/web`.

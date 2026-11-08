@@ -6,10 +6,17 @@ import {
   Post,
   Req,
   Res,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
-import { LoginRequest, type AuthTokens, type SessionInfo } from '@pm/contracts';
+import {
+  LoginRequest,
+  SwitchOrganizationRequest,
+  type AuthTokens,
+  type MembershipSummary,
+  type SessionInfo,
+} from '@pm/contracts';
 import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../config/env';
 import { CurrentUser, Public, type AuthUser } from './auth-user';
@@ -51,6 +58,29 @@ export class AuthController {
     }
   }
 
+  /** Needs both the access token (who) and the refresh cookie (which session to rotate). */
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Post('switch-organization')
+  @HttpCode(200)
+  async switchOrganization(
+    @CurrentUser() user: AuthUser,
+    @Body() body: SwitchOrganizationRequest,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthTokens> {
+    try {
+      return this.respond(
+        res,
+        await this.auth.switchOrganization(user, readCookie(req), body.orgId),
+      );
+    } catch (err) {
+      // A spent or unknown refresh token ends the session, as in `refresh`; a 403 leaves it alone.
+      if (err instanceof UnauthorizedException)
+        res.clearCookie(REFRESH_COOKIE, this.cookieOptions());
+      throw err;
+    }
+  }
+
   @Public()
   @Post('logout')
   @HttpCode(204)
@@ -88,6 +118,11 @@ export class MeController {
   @Get()
   me(@CurrentUser() user: AuthUser): Promise<SessionInfo> {
     return this.auth.session(user);
+  }
+
+  @Get('organizations')
+  organizations(@CurrentUser() user: AuthUser): Promise<MembershipSummary[]> {
+    return this.auth.memberships(user);
   }
 }
 
