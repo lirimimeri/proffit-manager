@@ -15,6 +15,7 @@
     "skipDefaultLibCheck": true,
     "strict": false,
     "paths": {
+      "@pm/fixtures": ["./libs/shared/fixtures/src/index.ts"],
       "@pm/models": ["./libs/shared/models/src/index.ts"],
       "@pm/ui": ["./libs/ui/src/index.ts"]
     }
