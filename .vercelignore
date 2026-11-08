@@ -1,0 +1,5 @@
+# The API deploys separately (VPS); Vercel only builds and serves the Angular app.
+apps/api
+apps/app-e2e
+docker-compose.yml
+design

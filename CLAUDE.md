@@ -26,6 +26,17 @@ pnpm exec nx build app                                    # production build
 
 `app` has no unit-test target yet; its logic lives in `@pm/models` (tested) and in the stores.
 
+## Before pushing
+
+Never push without the user asking. Pushing to `main` redeploys the app on Vercel, so check the Vercel deployment before and after every push.
+
+Vercel serves **only the Angular app**; the API deploys separately to the user's VPS (not set up yet):
+- `.vercelignore` keeps `apps/api`, `apps/app-e2e`, `docker-compose.yml` and `design/` out of the upload. The app build must never import from `apps/api`; shared code goes in `@pm/models`.
+- `vercel.json`: `pnpm install --frozen-lockfile`, then `nx build app`. The SPA rewrite skips `/api/*`, so API calls 404 cleanly and the login page shows its "Nuk u lidh me serverin" error. `ignoreCommand` skips a deploy when a commit only touches the API, docs or local setup.
+- Node 24 and pnpm 10.32.1 are pinned via `engines` and `packageManager` in `package.json`. A stale `pnpm-lock.yaml` fails the Vercel build.
+- **Sign-in doesn't work on Vercel until the API is on the VPS** (see Roadmap → Hosting). Tell the user before pushing anything that depends on the API.
+- After the push, confirm the deployment built and the app loads.
+
 ## Layout
 
 | Project | Path | Notes |
