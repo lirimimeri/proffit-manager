@@ -114,6 +114,7 @@ Roles come from the user's membership (`owner` and `manager` see everything; `em
   - The brand sheet's blue (#2B62E8) is **not** used; the app's green wins.
   - `v1 (Modernist)` is superseded.
 - `docs/design-spec.md` lists the tokens, every screen with source line numbers, the component map, the data model and the formulas.
+- Human-facing docs live in `docs/`: `architecture.md`, `api.md`, `deployment.md` and ADRs in `docs/decisions/` (README links them all). Update them when an endpoint, table or flow changes.
 - Known prototype bug: the design's ingredient price-change table renders empty. Ours shows the rows.
 
 ## Roadmap
