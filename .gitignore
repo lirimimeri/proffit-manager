@@ -52,3 +52,8 @@ vitest.config.*.timestamp*
 
 # Claude Design export (local reference only, not versioned)
 /design/
+
+# Local environment (see .env.example)
+.env
+.env.*
+!.env.example

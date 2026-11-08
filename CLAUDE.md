@@ -2,15 +2,22 @@
 
 Restaurant profitability platform for owners, managers and kitchen staff. It covers food cost, menu engineering, supplier price changes and their impact on dishes, purchasing and goods receiving, daily POS sales import into stock, fixed expenses against a monthly profit target, and opening checklists. Mock restaurant: Taberna Alba, with two locations in Valencia.
 
-**Status:** the UI phase is done. All screens from the Claude Design run on in-memory mock data. There is no backend yet.
+**Status:** the UI phase is done. The backend has started: `apps/api` (NestJS + Postgres + Drizzle) handles **auth, accounts and the menu**. The other screens still run on mock data from `@pm/fixtures` and move over one store at a time.
 
 ## Commands
 
-Requires **Node 24** (`nvm use`; Nx 23 needs native TypeScript stripping and fails on Node 22.12) and **pnpm**.
+Requires **Node 24** (`nvm use`; Nx 23 needs native TypeScript stripping and fails on Node 22.12), **pnpm** and **Docker** (local Postgres).
 
 ```sh
 pnpm install
-pnpm exec nx serve app                                    # http://localhost:4200
+cp .env.example .env                                      # then set JWT_SECRET (openssl rand -base64 48)
+docker compose up -d                                      # Postgres 17 on localhost:5439
+pnpm exec nx run api:db-migrate                           # apply apps/api/drizzle migrations
+pnpm exec nx run api:db-seed                              # Taberna Alba + one login per role (password: SEED_PASSWORD)
+pnpm exec nx serve app                                    # http://localhost:4200, also starts the API on :3000 (/api is proxied)
+pnpm exec nx test api                                     # API tests on in-memory Postgres (PGlite), no Docker needed
+pnpm exec nx run api:db-generate --name=<change>          # after editing apps/api/src/db/schema.ts
+pnpm exec nx run api:create-account --email=… --name="…" --role=owner --org="…"   # until the admin dashboard exists
 pnpm exec nx run-many -t lint test build                  # what must pass before committing
 pnpm exec nx test models                                  # formulas + formatting (vitest)
 pnpm exec nx test ui                                      # pipes + components (vitest + analog)
@@ -24,15 +31,24 @@ pnpm exec nx build app                                    # production build
 | Project | Path | Notes |
 | --- | --- | --- |
 | `app` | `apps/app` | The management app: Angular 22, Material 3, zoneless, standalone components, signals |
+| `api` | `apps/api` | NestJS 11 + Drizzle + Postgres. Global prefix `/api` |
 | `app-e2e` | `apps/app-e2e` | Playwright. `src/example.spec.ts` is still the generator stub and would fail |
-| `@pm/models` | `libs/shared/models` | Plain TypeScript: entities, business formulas, number formatting. Shared with the future API, so no Angular imports |
+| `@pm/models` | `libs/shared/models` | Plain TypeScript: entities, business formulas, number formatting, and the API contract (`SessionInfo`, `AuthTokens`, `MenuItemPatch`). Shared by app and API, so no Angular or Nest imports |
+| `@pm/fixtures` | `libs/shared/fixtures` | The Taberna Alba demo data (formerly `apps/app/src/app/data/seed.ts`). The API seed loads it; stores not yet on the API still import it via `data/seed.ts` |
 | `@pm/ui` | `libs/ui` | Design tokens, the Material 3 theme, shared components and the format pipes |
 
 Inside `apps/app/src/app/`:
-- `shell/`: sticky header (logo, location select, prototype role switcher, notifications menu, avatar), pill navigation, and the pinned "Detyrat ditore" progress button.
-- `data/`: `seed.ts` holds all mock data, ported from the prototype. `*.store.ts` are root-provided signal stores: session, menu, tasks, stock, purchasing, expenses, alerts, sales.
+- `shell/`: sticky header (logo, location select, dev-only role preview, notifications menu, avatar with the account menu and "Dil" logout), pill navigation, and the pinned "Detyrat ditore" progress button.
+- `data/`: `*.store.ts` are root-provided signal stores. **API-backed:** `auth.store.ts` (access token in memory, refresh token in an httpOnly cookie, `restore()` on page load), `session.store.ts` (user, role and locations from `GET /api/me`), `menu.store.ts` (`GET/PATCH /api/menu/items`, optimistic updates). **Still mock:** tasks, stock, purchasing, expenses, alerts, sales (`seed.ts` re-exports `@pm/fixtures`). `auth.interceptor.ts` adds the Bearer token and retries once after a refresh on 401.
 - `features/<screen>/<screen>-page.ts`: lazy-loaded route components (default export), each with `.html` and `.scss` files. Dialogs sit next to their screen: `suppliers/order-dialog.ts` (also used by sales) and `tasks/report-issue-dialog.ts`.
-- `app.routes.ts`: everything renders inside `Shell`. `managersOnly` sends the employee role to `/tasks`, and `''` redirects by role. Inventory, reports and settings use `placeholder-page`.
+- `app.routes.ts`: `/login` (`features/login`) sits outside the shell. Everything else renders inside `Shell` behind `signedIn` (redirects to `/login?returnUrl=…`). `managersOnly` sends the employee role to `/tasks`, `menuLoaded` loads the menu before any manager screen activates (screens read `menu.items` synchronously), and `''` redirects by role. Inventory, reports and settings use `placeholder-page`.
+
+Inside `apps/api/src/`:
+- `db/schema.ts` is the Drizzle schema. Migrations live in `apps/api/drizzle/` (generated, commit them). `db/seed-demo.ts` loads the demo; `db/migrate.ts` and `db/seed.ts` are the CLI entry points.
+- `auth/`: login, refresh rotation (reuse of a spent refresh token revokes all of the user's sessions), logout, `GET /me`. `JwtAuthGuard` and `RolesGuard` are global: every route needs a token unless `@Public()`, and `@Roles(...MANAGERS)` mirrors `managersOnly`.
+- `accounts/accounts.ts`: `createOrganization` and `addMember`, used by the seed and the `create-account` CLI (and later the admin dashboard).
+- `menu/`: the first data domain.
+- `testing/test-db.ts`: PGlite with all migrations, for service tests.
 
 Reserved names: `apps/web` is for the future **public marketing site**, and `apps/api` for the NestJS backend. Don't call the management app "web".
 
@@ -49,7 +65,7 @@ Reserved names: `apps/web` is for the future **public marketing site**, and `app
 | `sales` | 3-step POS CSV import: upload, review matches and stock impact, done with a reorder list |
 | `deliveries` | Purchase orders: filters, read-only detail, goods receiving (qty stepper, invoice price, damaged flag, invoice photo), totals per supplier |
 
-Roles (a prototype switcher in the header): `owner` and `manager` see everything; `employee` sees only tasks and inventory.
+Roles come from the user's membership (`owner` and `manager` see everything; `employee` sees only tasks and inventory). In dev builds the header keeps a "preview as" toggle that can only step **down** from the real role; the API enforces the real role regardless. Demo logins: `elena@` (owner), `daniel@` (manager), `lucia@tabernaalba.test` (employee).
 
 ## Conventions
 
@@ -60,7 +76,9 @@ Roles (a prototype switcher in the header): `owner` and `manager` see everything
   - Data tables and charts are plain HTML/SVG with the global classes `pm-table`, `pm-panel`, `pm-tiles`, `pm-columns`, `pm-fact` and the rest in `_base.scss`. No chart library.
 - **Tones:** `UiTone` (`accent | warn | crit | neutral | puzzle | strong | text`) drives pills, stat values, meters and sparklines. Use it rather than passing colors around.
 - **Angular style:** signals everywhere (`signal`, `computed`, `input()`, `model()`, `output()`), `inject()`, built-in control flow (`@if`, `@for`, `@let`), no NgModules. Selector prefix `pm-`. File names follow Angular 20+ conventions (`overview-page.ts`, no `.component` suffix). Query params bind to inputs (`withComponentInputBinding`).
-- **Business rules live in `@pm/models`** (`formulas.ts`), with unit tests. Stores compose them. Components only shape data for display.
+- **Business rules live in `@pm/models`** (`formulas.ts`), with unit tests. Stores compose them. Components only shape data for display. The API reuses the same functions; never duplicate a formula server-side.
+- **Multi-tenancy:** every tenant table has `org_id`, and every service method takes `orgId` from `@CurrentUser()`; never from the request body or URL. Dish and location ids are slugs, unique per organization (composite primary keys).
+- **API style:** controllers stay thin; DTO classes with `class-validator` implement the `@pm/models` contract types (the global `ValidationPipe` whitelists and rejects unknown fields). Config comes only from env vars, parsed in `config/env.ts`.
 - **Responsive:** layouts must work at 390px with no horizontal page scroll. Wide tables sit in `.pm-table-wrap`.
 
 ## Domain rules (see `docs/design-spec.md` §5–6)
@@ -82,17 +100,20 @@ Roles (a prototype switcher in the header): `owner` and `manager` see everything
 
 ## Roadmap
 
-1. **Backend** (next, not started): `apps/api` with NestJS + Postgres. `@pm/models` entities become the DTO contract. Replace each `data/*.store.ts` seed with HTTP calls; the screens should not need changes.
-2. **Auth and roles:** real login replaces the header role switcher. Keep the employee route guard and enforce it server-side too.
-3. **Phase-2 screens** that are placeholders today: Inventory, Reports, Settings. These actions also only show a toast for now: record a delivery, add an ingredient, menu builder, edit task templates.
-4. **Public site:** `apps/web`.
-5. **Housekeeping:**
+1. **Backend, in slices.** Done: auth, accounts, menu. Next, one store at a time: suppliers + ingredients/purchasing → deliveries → stock + sales import → expenses → tasks → alerts. Pattern: schema + migration, seed from `@pm/fixtures`, service tests on PGlite, store loads over HTTP (guard-load it if screens read it synchronously), screens unchanged. Drop the store's `seed` import when done.
+2. **Admin dashboard:** a `superadmin` concept, `/admin` endpoints on top of `accounts.ts` (create orgs and users, usage metrics), and an admin route or app. Also an org picker for users with several memberships (login currently picks the oldest).
+3. **Hosting:** the app is on Vercel; the API will run on the user's VPS (deferred). The API is env-configured (`DATABASE_URL`, `JWT_SECRET`, `API_PORT`/`PORT`, `CORS_ORIGINS`). The app calls `/api` on its own origin, so the simplest hookup is a Vercel rewrite `/api/:path*` → `https://<vps>/api/:path*` (same-origin, so the `SameSite=lax` refresh cookie and no-CORS setup keep working). **Until then the Vercel deployment cannot sign in.**
+4. **Phase-2 screens** that are placeholders today: Inventory, Reports, Settings. These actions also only show a toast for now: record a delivery, add an ingredient, menu builder, edit task templates.
+5. **Public site:** `apps/web`.
+6. **Housekeeping:**
    - Replace the e2e stub with real flows.
-   - The initial bundle is about 760 kB raw / 168 kB gzipped, over the default 500 kB budget warning. Consider lazy-loading more of the header.
+   - The initial bundle is about 795 kB raw / 177 kB gzipped, over the default 500 kB budget warning. Consider lazy-loading more of the header.
 
 ## Gotchas
 
 - The Nx Console VS Code extension must be a version that supports Nx 23 (v18.91 is too old). It looks for `node_modules/nx/src/...`, which Nx 23 moved to `dist/`.
 - pnpm build scripts are allow-listed in `pnpm-workspace.yaml` (`onlyBuiltDependencies`). Add packages there when pnpm warns about ignored builds.
 - `apps/app-e2e/playwright.config.mts` must stay `.mts`.
+- Nx loads the root `.env` into **every** task, so don't put `PORT` in it: the Angular dev server would take it too. The API reads `API_PORT` first.
+- Local Postgres uses port **5439** (other projects on this machine use 5433 and 1543x).
 - The git remote is `git@github.com:lirimimeri/proffit-manager.git` (SSH), branch `main`.

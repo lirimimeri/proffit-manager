@@ -200,7 +200,8 @@
   }
 }
 
-.notif-head {
+.notif-head,
+.account-head {
   display: flex;
   flex-direction: column;
   gap: 2px;

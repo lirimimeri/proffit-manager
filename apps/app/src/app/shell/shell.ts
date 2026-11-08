@@ -8,6 +8,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import type { Alert, Role } from '@pm/models';
 import { AlertCard, Logo, ToastService } from '@pm/ui';
 import { AlertsStore } from '../data/alerts.store';
+import { AuthStore } from '../data/auth.store';
 import { MenuStore } from '../data/menu.store';
 import { SessionStore } from '../data/session.store';
 import { TasksStore } from '../data/tasks.store';
@@ -19,7 +20,7 @@ interface NavItem {
   badge?: () => string;
 }
 
-/** Sticky header with location, role preview, notifications and the pill navigation. */
+/** Sticky header with location, notifications, the account menu (dev: role preview) and the pill navigation. */
 @Component({
   selector: 'pm-shell',
   imports: [
@@ -35,15 +36,14 @@ export class Shell {
   protected readonly tasks = inject(TasksStore);
   protected readonly alerts = inject(AlertsStore);
   private readonly menu = inject(MenuStore);
+  private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
   protected readonly today = TODAY;
-  protected readonly roles: { id: Role; label: string }[] = [
-    { id: 'owner', label: 'Pronari' },
-    { id: 'manager', label: 'Menaxheri' },
-    { id: 'employee', label: 'Stafi' },
-  ];
+  private readonly roleLabels: Record<Role, string> = { owner: 'Pronari', manager: 'Menaxheri', employee: 'Stafi' };
+  /** Dev-only role preview; empty in production builds and for staff. */
+  protected readonly roles = computed(() => this.session.previewableRoles().map((id) => ({ id, label: this.roleLabels[id] })));
 
   private readonly managerNav: NavItem[] = [
     { path: '/overview', label: 'Përmbledhje' },
@@ -66,7 +66,7 @@ export class Shell {
   protected readonly taskRing = computed(() => `conic-gradient(#fff ${Math.round(this.tasks.progress() * 360)}deg, rgba(255,255,255,.3) 0)`);
 
   protected setRole(role: Role) {
-    this.session.role.set(role);
+    this.session.previewAs(role);
     this.router.navigateByUrl(role === 'employee' ? '/tasks' : '/overview');
   }
 
@@ -82,5 +82,9 @@ export class Shell {
 
   protected openProfile() {
     this.router.navigateByUrl(this.session.isEmployee() ? '/tasks' : '/settings');
+  }
+
+  protected logout() {
+    this.auth.logout();
   }
 }

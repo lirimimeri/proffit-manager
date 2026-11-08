@@ -4,7 +4,7 @@
 
     <mat-form-field appearance="outline" class="location" subscriptSizing="dynamic">
       <mat-select aria-label="Lokacioni" [value]="session.locationId()" (valueChange)="setLocation($event)">
-        @for (l of session.locations; track l.id) {
+        @for (l of session.locations(); track l.id) {
           <mat-option [value]="l.id">{{ l.label }}</mat-option>
         }
       </mat-select>
@@ -13,12 +13,14 @@
     <span class="spacer"></span>
     <span class="clock">{{ today | date: 'EEE d MMM y · HH:mm' }}</span>
 
-    <mat-button-toggle-group class="roles" title="Prototip · shiko si" aria-label="Shiko si"
-      [hideSingleSelectionIndicator]="true" [value]="session.role()" (change)="setRole($event.value)">
-      @for (r of roles; track r.id) {
-        <mat-button-toggle [value]="r.id">{{ r.label }}</mat-button-toggle>
-      }
-    </mat-button-toggle-group>
+    @if (roles().length > 1) {
+      <mat-button-toggle-group class="roles" title="Vetëm në zhvillim · shiko si" aria-label="Shiko si"
+        [hideSingleSelectionIndicator]="true" [value]="session.role()" (change)="setRole($event.value)">
+        @for (r of roles(); track r.id) {
+          <mat-button-toggle [value]="r.id">{{ r.label }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+    }
 
     @if (!session.isEmployee()) {
       <button matButton="outlined" class="bell" aria-label="Njoftimet" [matMenuTriggerFor]="notifications">
@@ -38,10 +40,19 @@
       </mat-menu>
     }
 
-    <button class="avatar" type="button" (click)="openProfile()" [attr.aria-label]="session.user().name + ' · ' + session.user().title"
+    <button class="avatar" type="button" [matMenuTriggerFor]="account" [attr.aria-label]="'Llogaria: ' + session.user().name"
       [title]="session.user().name + ' · ' + session.user().title">
       {{ session.user().initials }}
     </button>
+    <mat-menu #account="matMenu" xPosition="before">
+      <div class="account-head" tabindex="-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+        <strong>{{ session.user().name }}</strong>
+        <span>{{ session.user().title }}</span>
+        <span>{{ session.organization() }}</span>
+      </div>
+      <button mat-menu-item type="button" (click)="openProfile()">{{ session.isEmployee() ? 'Detyrat e mia' : 'Cilësimet' }}</button>
+      <button mat-menu-item type="button" (click)="logout()">Dil</button>
+    </mat-menu>
   </div>
 
   <div class="bottom">
