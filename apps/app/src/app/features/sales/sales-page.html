@@ -26,6 +26,9 @@
             </span>
             <span class="drop-title">Tërhiqni skedarin këtu ose klikoni për ta zgjedhur</span>
             <span class="pm-note center">CSV nga arka, me një rresht për çdo artikull: emri i artikullit dhe sasia e shitur. Çmimi është opsional.</span>
+            @if (menuEmpty) {
+              <pm-pill tone="warn" [large]="true">Menuja nuk ka ende pjata, prandaj asnjë rresht nuk do të ndikojë në stok.</pm-pill>
+            }
             @if (error(); as e) {
               <pm-pill tone="crit" [large]="true">{{ e }}</pm-pill>
             }
@@ -94,6 +97,8 @@
                 <pm-meter [value]="g.after / g.scale" [ghost]="g.before / g.scale" [marker]="g.row.min / g.scale" [tone]="lv[1]" />
                 <pm-pill [tone]="lv[1]">{{ lv[0] }}</pm-pill>
               </div>
+            } @empty {
+              <p class="pm-muted">Asnjë artikull i njohur, stoku nuk ndryshon.</p>
             }
           </section>
         </div>
@@ -125,9 +130,11 @@
               @let lv = level(g.level);
               <div class="reorder">
                 <span class="pm-dot big-dot" [style.background]="lv[1] === 'crit' ? 'var(--crit)' : 'var(--warn)'"></span>
-                <span class="who grow"><span class="pm-strong">{{ g.row.name }}</span><span class="pm-note">{{ flow(g) }} · {{ g.supplier }}</span></span>
+                <span class="who grow"><span class="pm-strong">{{ g.row.name }}</span><span class="pm-note">{{ flow(g) }}@if (g.supplier) { · {{ g.supplier }}}</span></span>
                 <pm-pill [tone]="lv[1]">{{ lv[0] }}</pm-pill>
-                <button matButton="filled" (click)="order(g.row.supplierId)">Porosit</button>
+                @if (g.supplier) {
+                  <button matButton="filled" (click)="order(g.row.supplierId)">Porosit</button>
+                }
               </div>
             }
           </section>

@@ -6,8 +6,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import type { Task } from '@pm/models';
 import { Meter, Pill, ToastService } from '@pm/ui';
-import { SessionStore } from '../../data/session.store';
-import { TasksStore } from '../../data/tasks.store';
+import { SessionService } from '../../core/session.service';
+import { TasksService } from '../../data/tasks.service';
 import { PRIORITY_LABEL, TODAY } from '../../data/seed';
 import { DatePipe } from '@angular/common';
 import { ReportIssueDialog } from './report-issue-dialog';
@@ -21,8 +21,8 @@ import { PRIORITY_TONE } from './task-status';
   styleUrl: './tasks-employee.scss',
 })
 export class TasksEmployee {
-  protected readonly store = inject(TasksStore);
-  private readonly session = inject(SessionStore);
+  protected readonly store = inject(TasksService);
+  private readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(MatDialog);
 

@@ -79,6 +79,8 @@
             <span class="pm-strong">{{ b.value | eurInt }}</span>
             <div class="pm-track"><span [style.width.%]="b.width"></span></div>
           </div>
+        } @empty {
+          <p class="pm-muted">Menuja nuk ka ende pjata.</p>
         }
       </div>
       <p class="pm-note">Mujor, nga vëllimi i shitjeve POS të shtatorit × kostoja aktuale e recetës. Vetëm pas kostos së përbërësve, jo fitim neto.</p>
@@ -116,6 +118,8 @@
             <span class="pm-note">marzhi bruto {{ d.oldMargin | pct }} → {{ d.newMargin | pct }}</span>
             <span class="pm-note">vaj ulliri</span>
           </a>
+        } @empty {
+          <p class="pm-muted">Asnjë pjatë e menusë nuk është prekur nga rritjet e çmimeve.</p>
         }
       </div>
     </section>

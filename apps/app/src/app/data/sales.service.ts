@@ -9,7 +9,7 @@ export interface SalesUpload {
 
 /** History of POS reports imported into stock. */
 @Injectable({ providedIn: 'root' })
-export class SalesStore {
+export class SalesService {
   readonly uploads = signal<SalesUpload[]>(SALES_UPLOADS);
 
   record(upload: SalesUpload) {

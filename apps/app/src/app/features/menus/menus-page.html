@@ -13,116 +13,124 @@
   </section>
 
   @if (view() === 'menu') {
-    @let p = plot();
-    @let s = selected();
-    @let d = detail();
-    <div class="pm-columns stretch">
-      <section class="pm-panel plot-panel">
-        <div class="pm-spread">
-          <h3>Inxhinieria e menusë</h3>
-          <span class="pm-note">Popullariteti × marzhi · kliko një pjatë</span>
-        </div>
-        <div class="plot">
-          <div class="q q-puzzle" [style.width.%]="p.vx" [style.height.%]="p.hy"></div>
-          <div class="q q-star" [style.left.%]="p.vx" [style.height.%]="p.hy"></div>
-          <div class="q q-dog" [style.width.%]="p.vx" [style.top.%]="p.hy"></div>
-          <div class="q q-horse" [style.left.%]="p.vx" [style.top.%]="p.hy"></div>
-          <div class="axis-v" [style.left.%]="p.vx"></div>
-          <div class="axis-h" [style.top.%]="p.hy"></div>
-          <span class="ql tl" style="color: var(--puzzle-fg)">Enigma</span>
-          <span class="ql tr tone-accent">Yje</span>
-          <span class="ql bl tone-crit">Për rishikim</span>
-          <span class="ql br tone-warn">Kuaj pune</span>
-          @for (dot of p.dots; track dot.item.id) {
-            <button type="button" class="dot" [class.is-on]="dot.item.id === s.id" [style.left.%]="dot.x" [style.bottom.%]="dot.y"
-              [title]="dot.tip" (click)="pick(dot.item.id)" [style.--c]="dot.color">
-              <span class="mark"></span>
-              <span class="dot-label">{{ dot.item.shortName }}</span>
-            </button>
-          }
-        </div>
-        <div class="pm-spread pm-note"><span>← më pak të shitura</span><span>Marzhi bruto ↑ · shitjet/muaj →</span></div>
-      </section>
-
-      <section class="pm-panel dish">
-        <div class="dish-head">
-          <div>
-            <span class="pm-eyebrow">{{ s.category }} · {{ s.soldPerMonth }} shitje/muaj</span>
-            <h2>{{ s.name }}</h2>
-          </div>
-          <pm-pill [tone]="classes[s.menuClass].tone">{{ classes[s.menuClass].label }}</pm-pill>
-        </div>
-        <div class="facts3">
-          <div class="pm-fact"><span class="pm-note">Çmimi</span><span class="big">{{ s.currentPrice | eur }}</span></div>
-          <div class="pm-fact"><span class="pm-note">Kosto</span><span class="big">{{ s.newCost | eur }}</span></div>
-          <div class="pm-fact"><span class="pm-note">Marzhi</span><span class="big" [class]="'tone-' + marginTone(s.margin)">{{ s.margin | pct }}</span></div>
-        </div>
-        <div class="pm-stack recipe">
-          <span class="pm-eyebrow">Receta · kosto për porcion</span>
-          @for (l of d.lines; track l.name) {
-            <div class="recipe-line" [class.is-oil]="l.oil">
-              <span>{{ l.name }}</span>
-              <span class="line-track"><span [style.width.%]="l.share * 100"></span></span>
-              <span class="pm-num pm-strong">{{ l.cost | eur }}</span>
-            </div>
-          }
-        </div>
-        <div class="trial">
+    @if (detail(); as d) {
+      @let p = plot();
+      @let s = d.s;
+      <div class="pm-columns stretch">
+        <section class="pm-panel plot-panel">
           <div class="pm-spread">
-            <span class="pm-strong">Provo një çmim tjetër</span>
-            <span class="pm-note">{{ d.suggest }}</span>
+            <h3>Inxhinieria e menusë</h3>
+            <span class="pm-note">Popullariteti × marzhi · kliko një pjatë</span>
           </div>
-          <div class="slider-row">
-            <mat-slider [min]="d.min" [max]="d.max" step="0.5" aria-label="Çmimi i provës">
-              <input matSliderThumb [value]="d.price" (valueChange)="trialPrice.set($event)" />
-            </mat-slider>
-            <span class="trial-price">{{ d.price | eur }}</span>
-          </div>
-          <div class="pm-spread small">
-            <span>Marzhi: <strong [class]="'tone-' + d.marginTone">{{ d.margin | pct }}</strong></span>
-            <span>Fitimi bruto / muaj: <strong>{{ d.gp | eurInt }}</strong> <span [class]="d.gpDeltaTone">{{ d.gpDelta }}</span></span>
-          </div>
-          <div class="pm-row end">
-            @if (s.oilLitres > 0) {
-              <a matButton="outlined" routerLink="/impact" [queryParams]="{ item: s.id }">Ndikimi i vajit</a>
+          <div class="plot">
+            <div class="q q-puzzle" [style.width.%]="p.vx" [style.height.%]="p.hy"></div>
+            <div class="q q-star" [style.left.%]="p.vx" [style.height.%]="p.hy"></div>
+            <div class="q q-dog" [style.width.%]="p.vx" [style.top.%]="p.hy"></div>
+            <div class="q q-horse" [style.left.%]="p.vx" [style.top.%]="p.hy"></div>
+            <div class="axis-v" [style.left.%]="p.vx"></div>
+            <div class="axis-h" [style.top.%]="p.hy"></div>
+            <span class="ql tl" style="color: var(--puzzle-fg)">Enigma</span>
+            <span class="ql tr tone-accent">Yje</span>
+            <span class="ql bl tone-crit">Për rishikim</span>
+            <span class="ql br tone-warn">Kuaj pune</span>
+            @for (dot of p.dots; track dot.item.id) {
+              <button type="button" class="dot" [class.is-on]="dot.item.id === s.id" [style.left.%]="dot.x" [style.bottom.%]="dot.y"
+                [title]="dot.tip" (click)="pick(dot.item.id)" [style.--c]="dot.color">
+                <span class="mark"></span>
+                <span class="dot-label">{{ dot.item.shortName }}</span>
+              </button>
             }
-            <button matButton="filled" (click)="apply()">Apliko çmimin</button>
           </div>
+          <div class="pm-spread pm-note"><span>← më pak të shitura</span><span>Marzhi bruto ↑ · shitjet/muaj →</span></div>
+        </section>
+
+        <section class="pm-panel dish">
+          <div class="dish-head">
+            <div>
+              <span class="pm-eyebrow">{{ s.category }} · {{ s.soldPerMonth }} shitje/muaj</span>
+              <h2>{{ s.name }}</h2>
+            </div>
+            <pm-pill [tone]="classes[s.menuClass].tone">{{ classes[s.menuClass].label }}</pm-pill>
+          </div>
+          <div class="facts3">
+            <div class="pm-fact"><span class="pm-note">Çmimi</span><span class="big">{{ s.currentPrice | eur }}</span></div>
+            <div class="pm-fact"><span class="pm-note">Kosto</span><span class="big">{{ s.newCost | eur }}</span></div>
+            <div class="pm-fact"><span class="pm-note">Marzhi</span><span class="big" [class]="'tone-' + marginTone(s.margin)">{{ s.margin | pct }}</span></div>
+          </div>
+          <div class="pm-stack recipe">
+            <span class="pm-eyebrow">Receta · kosto për porcion</span>
+            @for (l of d.lines; track l.name) {
+              <div class="recipe-line" [class.is-oil]="l.oil">
+                <span>{{ l.name }}</span>
+                <span class="line-track"><span [style.width.%]="l.share * 100"></span></span>
+                <span class="pm-num pm-strong">{{ l.cost | eur }}</span>
+              </div>
+            }
+          </div>
+          <div class="trial">
+            <div class="pm-spread">
+              <span class="pm-strong">Provo një çmim tjetër</span>
+              <span class="pm-note">{{ d.suggest }}</span>
+            </div>
+            <div class="slider-row">
+              <mat-slider [min]="d.min" [max]="d.max" step="0.5" aria-label="Çmimi i provës">
+                <input matSliderThumb [value]="d.price" (valueChange)="trialPrice.set($event)" />
+              </mat-slider>
+              <span class="trial-price">{{ d.price | eur }}</span>
+            </div>
+            <div class="pm-spread small">
+              <span>Marzhi: <strong [class]="'tone-' + d.marginTone">{{ d.margin | pct }}</strong></span>
+              <span>Fitimi bruto / muaj: <strong>{{ d.gp | eurInt }}</strong> <span [class]="d.gpDeltaTone">{{ d.gpDelta }}</span></span>
+            </div>
+            <div class="pm-row end">
+              @if (s.oilLitres > 0) {
+                <a matButton="outlined" routerLink="/impact" [queryParams]="{ item: s.id }">Ndikimi i vajit</a>
+              }
+              <button matButton="filled" (click)="apply()">Apliko çmimin</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="pm-panel">
+        <div class="pm-spread">
+          <h3>Të gjitha pjatat</h3>
+          <pm-filter-chips [options]="categoryChips" [(value)]="category" label="Kategoria" />
+        </div>
+        <div class="pm-table-wrap">
+          <table class="pm-table dishes">
+            <thead>
+              <tr><th>Pjata</th><th class="pm-num">Çmimi</th><th class="pm-num">Kosto</th><th>Marzhi</th><th class="pm-num">Shitje/muaj</th><th class="pm-num">Fitim bruto/muaj</th><th>Klasa</th></tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.id) {
+                <tr class="is-clickable" [class.is-selected]="r.id === s.id" (click)="pick(r.id)">
+                  <td><div class="pm-strong">{{ r.name }}</div><div class="pm-sub">{{ r.category }}</div></td>
+                  <td class="pm-num">{{ r.currentPrice | eur }}</td>
+                  <td class="pm-num">{{ r.newCost | eur }}</td>
+                  <td>
+                    <span class="margin">
+                      <span class="mini-track"><span [style.width.%]="r.margin * 100" [class]="'fill-' + marginTone(r.margin)"></span></span>
+                      <span class="pm-strong" [class]="'tone-' + marginTone(r.margin)">{{ r.margin | pct }}</span>
+                    </span>
+                  </td>
+                  <td class="pm-num">{{ r.soldPerMonth }}</td>
+                  <td class="pm-num pm-strong">{{ r.grossProfitMonthly | eurInt }}</td>
+                  <td><pm-pill [tone]="classes[r.menuClass].tone">{{ classes[r.menuClass].label }}</pm-pill></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="pm-muted">Asnjë pjatë në këtë kategori.</td></tr>
+              }
+            </tbody>
+          </table>
         </div>
       </section>
-    </div>
-
-    <section class="pm-panel">
-      <div class="pm-spread">
-        <h3>Të gjitha pjatat</h3>
-        <pm-filter-chips [options]="categoryChips" [(value)]="category" label="Kategoria" />
-      </div>
-      <div class="pm-table-wrap">
-        <table class="pm-table dishes">
-          <thead>
-            <tr><th>Pjata</th><th class="pm-num">Çmimi</th><th class="pm-num">Kosto</th><th>Marzhi</th><th class="pm-num">Shitje/muaj</th><th class="pm-num">Fitim bruto/muaj</th><th>Klasa</th></tr>
-          </thead>
-          <tbody>
-            @for (r of rows(); track r.id) {
-              <tr class="is-clickable" [class.is-selected]="r.id === s.id" (click)="pick(r.id)">
-                <td><div class="pm-strong">{{ r.name }}</div><div class="pm-sub">{{ r.category }}</div></td>
-                <td class="pm-num">{{ r.currentPrice | eur }}</td>
-                <td class="pm-num">{{ r.newCost | eur }}</td>
-                <td>
-                  <span class="margin">
-                    <span class="mini-track"><span [style.width.%]="r.margin * 100" [class]="'fill-' + marginTone(r.margin)"></span></span>
-                    <span class="pm-strong" [class]="'tone-' + marginTone(r.margin)">{{ r.margin | pct }}</span>
-                  </span>
-                </td>
-                <td class="pm-num">{{ r.soldPerMonth }}</td>
-                <td class="pm-num pm-strong">{{ r.grossProfitMonthly | eurInt }}</td>
-                <td><pm-pill [tone]="classes[r.menuClass].tone">{{ classes[r.menuClass].label }}</pm-pill></td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
+    } @else {
+      <section class="pm-panel">
+        <h2>Ende pa pjata</h2>
+        <p class="pm-muted">Menuja e restorantit nuk ka ende pjata. Kur të shtohen me recetat e tyre, këtu do të shihni kostot, marzhet dhe inxhinierinë e menusë.</p>
+      </section>
+    }
   } @else {
     <section class="pm-panel">
       <div class="pm-spread">

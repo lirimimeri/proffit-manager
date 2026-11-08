@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { SessionStore } from '../../data/session.store';
+import { SessionService } from '../../core/session.service';
 import { TasksEmployee } from './tasks-employee';
 import { TasksManager } from './tasks-manager';
 
@@ -16,5 +16,5 @@ import { TasksManager } from './tasks-manager';
   `,
 })
 export default class TasksPage {
-  protected readonly session = inject(SessionStore);
+  protected readonly session = inject(SessionService);
 }

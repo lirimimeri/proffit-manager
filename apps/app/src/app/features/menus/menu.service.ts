@@ -1,16 +1,19 @@
-import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { HttpClient, httpResource } from '@angular/common/http';
+import { Injectable, computed, inject } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
+import type { MenuItemPatch } from '@pm/contracts';
 import {
   MenuClass,
   MenuItem,
-  MenuItemPatch,
   grossMargin,
   menuClass,
   recipeCost,
 } from '@pm/models';
 import { ToastService } from '@pm/ui';
-import { firstValueFrom } from 'rxjs';
-import { OIL_PRICE_NEW, OIL_PRICE_OLD } from './seed';
+import type { Observable } from 'rxjs';
+import { AuthService } from '../../core/auth.service';
+import { type Loadable, whenLoaded } from '../../core/route-data';
+import { OIL_PRICE_NEW, OIL_PRICE_OLD } from '../../data/seed';
 
 export interface CostedItem extends MenuItem {
   oldCost: number;
@@ -48,17 +51,28 @@ function cost(item: MenuItem): CostedItem {
   };
 }
 
+function mean(values: number[]): number {
+  return values.length ? values.reduce((a, v) => a + v, 0) / values.length : 0;
+}
+
 /**
  * Menu items from the API, with recipe costs before and after the olive-oil price change.
- * `load()` runs in a route guard before any manager screen renders, so `items` is filled when components read it.
+ * Provided per feature route via `withData()`, whose guard waits for `loaded()`, so `items` is filled when components read it.
  */
-@Injectable({ providedIn: 'root' })
-export class MenuStore {
+@Injectable()
+export class MenuService implements Loadable {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
+  private readonly auth = inject(AuthService);
 
-  private readonly costed = signal<CostedItem[]>([]);
-  private loading?: Promise<void>;
+  private readonly menu = httpResource<MenuItem[]>(() =>
+    this.auth.signedIn() ? '/api/menu/items' : undefined,
+  );
+  private readonly status$ = toObservable(this.menu.status);
+
+  private readonly costed = computed<CostedItem[]>(() =>
+    this.menu.hasValue() ? this.menu.value().map(cost) : [],
+  );
 
   private readonly affectedItems = computed(() =>
     this.costed().filter((i) => i.oilLitres > 0),
@@ -90,38 +104,29 @@ export class MenuStore {
         grossProfitMonthly: (i.price - i.newCost) * i.soldPerMonth,
       };
     });
-    const avgSold = rows.reduce((a, i) => a + i.soldPerMonth, 0) / rows.length;
-    const avgMargin = rows.reduce((a, i) => a + i.margin, 0) / rows.length;
+    const avgSold = mean(rows.map((i) => i.soldPerMonth));
+    const avgMargin = mean(rows.map((i) => i.margin));
     return rows.map((i) => ({
       ...i,
       menuClass: menuClass(i.soldPerMonth, i.margin, avgSold, avgMargin),
     }));
   });
 
+  /** Menu averages; 0 when the menu has no items. */
   readonly averages = computed(() => {
     const rows = this.engineered();
     return {
-      sold: rows.reduce((a, i) => a + i.soldPerMonth, 0) / rows.length,
-      margin: rows.reduce((a, i) => a + i.margin, 0) / rows.length,
+      sold: mean(rows.map((i) => i.soldPerMonth)),
+      margin: mean(rows.map((i) => i.margin)),
     };
   });
 
-  /** Fetches the menu once; later calls reuse the result. A failed load can be retried. */
-  load(): Promise<void> {
-    this.loading ??= firstValueFrom(
-      this.http.get<MenuItem[]>('/api/menu/items'),
-    ).then(
-      (items) => this.costed.set(items.map(cost)),
-      (err) => {
-        this.loading = undefined;
-        throw err;
-      },
-    );
-    return this.loading;
+  loaded(): Observable<void> {
+    return whenLoaded(this.menu, this.status$);
   }
 
-  item(id: string): CostedItem {
-    return this.items.find((i) => i.id === id) ?? this.items[0];
+  item(id: string): CostedItem | undefined {
+    return this.items.find((i) => i.id === id);
   }
 
   /** Changes the selling price right away and saves it; reverts with a toast if the save fails. */
@@ -137,9 +142,9 @@ export class MenuStore {
   }
 
   private save(id: string, patch: MenuItemPatch) {
-    const before = this.costed().find((i) => i.id === id);
+    const before = this.menu.value()?.find((i) => i.id === id);
     if (!before) return;
-    this.replace(cost({ ...before, ...patch }));
+    this.replace({ ...before, ...patch });
     // Keep the optimistic value on success: a late response must not overwrite a newer edit.
     this.http
       .patch<MenuItem>(`/api/menu/items/${encodeURIComponent(id)}`, patch)
@@ -153,7 +158,7 @@ export class MenuStore {
       });
   }
 
-  private replace(item: CostedItem) {
-    this.costed.update((all) => all.map((i) => (i.id === item.id ? item : i)));
+  private replace(item: MenuItem) {
+    this.menu.update((all) => all?.map((i) => (i.id === item.id ? item : i)));
   }
 }

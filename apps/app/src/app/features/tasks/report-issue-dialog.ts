@@ -6,8 +6,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { ToastService } from '@pm/ui';
-import { SessionStore } from '../../data/session.store';
-import { TasksStore } from '../../data/tasks.store';
+import { SessionService } from '../../core/session.service';
+import { TasksService } from '../../data/tasks.service';
 import { ISSUE_TYPES } from '../../data/seed';
 
 /** Staff report a problem against a task; the manager on duty sees it at once. */
@@ -56,8 +56,8 @@ import { ISSUE_TYPES } from '../../data/seed';
   `,
 })
 export class ReportIssueDialog {
-  private readonly store = inject(TasksStore);
-  private readonly session = inject(SessionStore);
+  private readonly store = inject(TasksService);
+  private readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
   private readonly ref = inject(MatDialogRef<ReportIssueDialog>);
 

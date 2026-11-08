@@ -5,7 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import { Logo } from '@pm/ui';
-import { AuthStore, type LoginResult } from '../../data/auth.store';
+import { AuthService, type LoginResult } from '../../core/auth.service';
 
 const ERRORS: Record<Exclude<LoginResult, 'ok'>, string> = {
   invalid: 'Email-i ose fjalëkalimi është i gabuar.',
@@ -27,7 +27,7 @@ const ERRORS: Record<Exclude<LoginResult, 'ok'>, string> = {
   styleUrl: './login-page.scss',
 })
 export default class LoginPage {
-  private readonly auth = inject(AuthStore);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   /** Query params. */
@@ -54,23 +54,19 @@ export default class LoginPage {
     this.error.set('');
   }
 
-  protected async submit() {
+  protected submit() {
     if (this.busy() || !this.email().trim() || !this.password()) return;
     this.busy.set(true);
     this.error.set('');
-    const result = await this.auth.login({
-      email: this.email().trim(),
-      password: this.password(),
+    this.auth.login({ email: this.email().trim(), password: this.password() }).subscribe((result) => {
+      this.busy.set(false);
+      if (result !== 'ok') {
+        this.error.set(ERRORS[result]);
+        return;
+      }
+      // Only follow in-app paths, never an absolute URL from the query string.
+      const target = this.returnUrl();
+      this.router.navigateByUrl(target?.startsWith('/') && !target.startsWith('//') ? target : '/');
     });
-    this.busy.set(false);
-    if (result !== 'ok') {
-      this.error.set(ERRORS[result]);
-      return;
-    }
-    // Only follow in-app paths, never an absolute URL from the query string.
-    const target = this.returnUrl();
-    await this.router.navigateByUrl(
-      target?.startsWith('/') && !target.startsWith('//') ? target : '/',
-    );
   }
 }

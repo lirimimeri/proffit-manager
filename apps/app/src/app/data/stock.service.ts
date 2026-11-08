@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { SessionStore } from './session.store';
+import { SessionService } from '../core/session.service';
 import { LOCATIONS, STOCK } from './seed';
 
 export interface StockRow {
@@ -13,17 +13,18 @@ export interface StockRow {
 
 /** On-hand stock per location; sales imports deduct from it and deliveries add to it. */
 @Injectable({ providedIn: 'root' })
-export class StockStore {
-  private readonly session = inject(SessionStore);
+export class StockService {
+  private readonly session = inject(SessionService);
 
   private readonly levels = signal<Record<string, Record<string, number>>>(
     Object.fromEntries(LOCATIONS.map((l) => [l.id, Object.fromEntries(STOCK.map((s) => [s.key, s.qty * l.scale]))])),
   );
 
-  /** Stock at the current location, with minimums scaled to its size. */
+  /** Stock at the current location, with minimums scaled to its size. Empty for a location the demo stock doesn't cover. */
   readonly rows = computed<StockRow[]>(() => {
     const loc = this.session.location();
     const qty = this.levels()[loc.id];
+    if (!qty) return [];
     return STOCK.map((s) => ({ ...s, qty: qty[s.key], min: s.min * (LOCATIONS.find((l) => l.id === loc.id)?.scale ?? 1) }));
   });
 
@@ -41,6 +42,7 @@ export class StockStore {
 
   private change(fn: (key: string, qty: number) => number) {
     const loc = this.session.locationId();
+    if (!this.levels()[loc]) return;
     this.levels.update((all) => ({
       ...all,
       [loc]: Object.fromEntries(Object.entries(all[loc]).map(([k, q]) => [k, fn(k, q)])),

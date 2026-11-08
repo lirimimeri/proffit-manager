@@ -24,6 +24,19 @@ export default [
           style: 'kebab-case',
         },
       ],
+      // The contract's DTO classes carry class-validator decorators; a value import would ship them to the browser.
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@pm/contracts',
+              message: 'Use `import type` from @pm/contracts in the app.',
+              allowTypeImports: true,
+            },
+          ],
+        },
+      ],
     },
   },
   {

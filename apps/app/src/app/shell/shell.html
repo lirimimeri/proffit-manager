@@ -2,13 +2,15 @@
   <div class="top">
     <pm-logo />
 
-    <mat-form-field appearance="outline" class="location" subscriptSizing="dynamic">
-      <mat-select aria-label="Lokacioni" [value]="session.locationId()" (valueChange)="setLocation($event)">
-        @for (l of session.locations(); track l.id) {
-          <mat-option [value]="l.id">{{ l.label }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    @if (session.locations().length) {
+      <mat-form-field appearance="outline" class="location" subscriptSizing="dynamic">
+        <mat-select aria-label="Lokacioni" [value]="session.locationId()" (valueChange)="setLocation($event)">
+          @for (l of session.locations(); track l.id) {
+            <mat-option [value]="l.id">{{ l.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
 
     <span class="spacer"></span>
     <span class="clock">{{ today | date: 'EEE d MMM y · HH:mm' }}</span>

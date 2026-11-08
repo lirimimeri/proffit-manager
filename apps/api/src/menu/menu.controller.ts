@@ -1,20 +1,8 @@
 import { Body, Controller, Get, Param, Patch } from '@nestjs/common';
-import type { MenuItem, MenuItemPatch } from '@pm/models';
-import { IsBoolean, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { MenuItemPatch } from '@pm/contracts';
+import type { MenuItem } from '@pm/models';
 import { CurrentUser, MANAGERS, Roles, type AuthUser } from '../auth/auth-user';
 import { MenuService } from './menu.service';
-
-class MenuItemPatchDto implements MenuItemPatch {
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false })
-  @Min(0.01)
-  @Max(10_000)
-  price?: number;
-
-  @IsOptional()
-  @IsBoolean()
-  inPriceReview?: boolean;
-}
 
 @Controller('menu/items')
 @Roles(...MANAGERS)
@@ -38,7 +26,7 @@ export class MenuController {
   update(
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
-    @Body() patch: MenuItemPatchDto,
+    @Body() patch: MenuItemPatch,
   ): Promise<MenuItem> {
     return this.menu.update(user.orgId, id, patch);
   }

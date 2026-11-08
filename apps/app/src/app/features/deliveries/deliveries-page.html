@@ -10,12 +10,13 @@
     }
   </section>
 
+  @if (detail(); as d) {
   <div class="pm-columns">
     <section class="list">
       @for (p of visible(); track p.ref) {
         @let s = supplierOf(p);
         @let st = statusOf(p);
-        <button type="button" class="pm-card-button" [class.is-selected]="p.ref === selected().ref" (click)="select(p.ref)">
+        <button type="button" class="pm-card-button" [class.is-selected]="p.ref === d.p.ref" (click)="select(p.ref)">
           <pm-avatar [text]="initialsOf(s.name)" [tint]="supplierIndex(p)" />
           <span class="who">
             <span class="name">{{ s.name }} · {{ p.ref }}</span>
@@ -31,7 +32,6 @@
       }
     </section>
 
-    @let d = detail();
     <section class="pm-panel detail">
       <div class="detail-head">
         <pm-avatar [text]="d.initials" [tint]="d.index" [size]="52" />
@@ -117,6 +117,12 @@
       }
     </section>
   </div>
+  } @else {
+    <section class="pm-panel">
+      <h2>Ende pa porosi</h2>
+      <p class="pm-muted">Nuk ka ende porosi te furnitorët e restorantit. Porositë e krijuara te Furnitorët do të shfaqen këtu.</p>
+    </section>
+  }
 
   <section class="pm-panel">
     <div class="pm-spread">

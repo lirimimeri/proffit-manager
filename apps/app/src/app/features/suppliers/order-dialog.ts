@@ -1,22 +1,26 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, Injector, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { eur, initials, signedPct } from '@pm/models';
 import { Avatar, FilterChips, Pill, QtyStepper } from '@pm/ui';
-import { PurchasingStore } from '../../data/purchasing.store';
-import { SessionStore } from '../../data/session.store';
-import { ORDER_DATES, SUPPLIERS } from '../../data/seed';
+import { PurchasingService } from '../../data/purchasing.service';
+import { SessionService } from '../../core/session.service';
+import { ORDER_DATES } from '../../data/seed';
+import { SuppliersService } from './suppliers.service';
 
 export interface OrderDialogData {
   supplierId: string;
   note?: string;
 }
 
-/** Opens the order form with suggested quantities for the supplier's items. */
-export function openOrderDialog(dialog: MatDialog, data: OrderDialogData) {
-  return dialog.open(OrderDialog, { data, width: '720px', maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 32px)', autoFocus: false });
+/**
+ * Opens the order form with suggested quantities for the supplier's items. `injector` is the opening screen's,
+ * so the dialog sees the `SuppliersService` that route provides.
+ */
+export function openOrderDialog(dialog: MatDialog, injector: Injector, data: OrderDialogData) {
+  return dialog.open(OrderDialog, { data, injector, width: '720px', maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 32px)', autoFocus: false });
 }
 
 @Component({
@@ -27,11 +31,12 @@ export function openOrderDialog(dialog: MatDialog, data: OrderDialogData) {
 })
 export class OrderDialog {
   private readonly data = inject<OrderDialogData>(MAT_DIALOG_DATA);
-  private readonly purchasing = inject(PurchasingStore);
-  protected readonly session = inject(SessionStore);
+  private readonly purchasing = inject(PurchasingService);
+  private readonly supplierService = inject(SuppliersService);
+  protected readonly session = inject(SessionService);
 
-  protected readonly supplierIndex = SUPPLIERS.findIndex((s) => s.id === this.data.supplierId);
-  protected readonly supplier = SUPPLIERS[this.supplierIndex];
+  protected readonly supplierIndex = this.supplierService.suppliers.findIndex((s) => s.id === this.data.supplierId);
+  protected readonly supplier = this.supplierService.suppliers[this.supplierIndex];
   protected readonly initials = initials(this.supplier.name);
   protected readonly dates = ORDER_DATES.map((d) => ({ value: d.id, label: d.label }));
   protected readonly date = signal(ORDER_DATES[0].id);

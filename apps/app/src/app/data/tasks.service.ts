@@ -4,7 +4,7 @@ import { NOW_HHMM, TASKS } from './seed';
 
 /** Today's opening checklist and the issues staff report against it. */
 @Injectable({ providedIn: 'root' })
-export class TasksStore {
+export class TasksService {
   readonly tasks = signal<Task[]>(TASKS);
   readonly issues = signal<ReportedIssue[]>([]);
   /** The prototype clock advances one minute per action so timestamps differ. */

@@ -1,11 +1,11 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { PoStatus, PurchaseOrder, eur, eurInt, initials, parseDecimal, qty } from '@pm/models';
+import { PoStatus, PurchaseOrder, Supplier, eur, eurInt, initials, parseDecimal, qty } from '@pm/models';
 import { AVATAR_TINTS, Avatar, ChipOption, EurIntPipe, EurPipe, FilterChips, Meter, PageHeader, Pill, QtyPipe, QtyStepper, StatTile, ToastService, UiTone } from '@pm/ui';
-import { PurchasingStore, ReceivedLine, isOpenOrder, orderTotal } from '../../data/purchasing.store';
-import { SessionStore } from '../../data/session.store';
-import { SUPPLIERS } from '../../data/seed';
+import { PurchasingService, ReceivedLine, isOpenOrder, orderTotal } from '../../data/purchasing.service';
+import { SessionService } from '../../core/session.service';
+import { SuppliersService } from '../suppliers/suppliers.service';
 
 type Filter = 'open' | 'done' | 'all';
 
@@ -44,8 +44,9 @@ function lineTags(ordered: number, received: number, orderedPrice: number, invoi
   styleUrl: './deliveries-page.scss',
 })
 export default class DeliveriesPage {
-  protected readonly purchasing = inject(PurchasingStore);
-  private readonly session = inject(SessionStore);
+  protected readonly purchasing = inject(PurchasingService);
+  private readonly supplierService = inject(SuppliersService);
+  private readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
   private readonly photoInput = viewChild<ElementRef<HTMLInputElement>>('photo');
 
@@ -54,8 +55,11 @@ export default class DeliveriesPage {
   /** Lines being received for the selected order, or null when just viewing. */
   protected readonly receiving = signal<{ ref: string; lines: ReceivedLine[]; photo: string | null } | null>(null);
 
+  /** Orders from the organization's own suppliers (purchase orders are still mock data until the deliveries slice). */
+  protected readonly orders = computed(() => this.purchasing.orders().filter((p) => this.supplierService.supplier(p.supplierId)));
+
   protected readonly filters = computed<ChipOption<Filter>[]>(() => {
-    const os = this.purchasing.orders();
+    const os = this.orders();
     const count = (f: Filter) => os.filter((p) => f === 'all' || (f === 'open' ? isOpenOrder(p) : !isOpenOrder(p))).length;
     return [
       { value: 'open', label: `Të hapura (${count('open')})` },
@@ -65,18 +69,19 @@ export default class DeliveriesPage {
   });
 
   protected readonly visible = computed(() =>
-    this.purchasing.orders().filter((p) => this.filter() === 'all' || (this.filter() === 'open' ? isOpenOrder(p) : !isOpenOrder(p))),
+    this.orders().filter((p) => this.filter() === 'all' || (this.filter() === 'open' ? isOpenOrder(p) : !isOpenOrder(p))),
   );
 
-  protected readonly selected = computed<PurchaseOrder>(() => {
+  /** Null when there are no orders at all. */
+  protected readonly selected = computed<PurchaseOrder | null>(() => {
     const vis = this.visible();
-    return vis.find((p) => p.ref === this.selectedRef()) ?? vis[0] ?? this.purchasing.orders()[0];
+    return vis.find((p) => p.ref === this.selectedRef()) ?? vis[0] ?? this.orders()[0] ?? null;
   });
 
-  private readonly delivered = computed(() => this.purchasing.orders().filter((p) => !isOpenOrder(p)));
+  private readonly delivered = computed(() => this.orders().filter((p) => !isOpenOrder(p)));
 
   protected readonly stats = computed(() => {
-    const os = this.purchasing.orders();
+    const os = this.orders();
     const today = os.filter((p) => p.status === 'today');
     const open = os.filter(isOpenOrder);
     const delivered = this.delivered();
@@ -89,7 +94,7 @@ export default class DeliveriesPage {
   });
 
   protected readonly bySupplier = computed(() => {
-    const rows = SUPPLIERS.map((s, i) => ({
+    const rows = this.supplierService.suppliers.map((s, i) => ({
       name: s.name,
       index: i,
       value: this.delivered().filter((p) => p.supplierId === s.id).reduce((a, p) => a + orderTotal(p), 0),
@@ -107,6 +112,7 @@ export default class DeliveriesPage {
 
   protected readonly detail = computed(() => {
     const p = this.selected();
+    if (!p) return null;
     const s = this.supplierOf(p);
     const rc = this.receiving()?.ref === p.ref ? this.receiving() : null;
     const open = isOpenOrder(p);
@@ -134,7 +140,7 @@ export default class DeliveriesPage {
     return {
       p,
       s,
-      index: SUPPLIERS.indexOf(s),
+      index: this.supplierService.suppliers.indexOf(s),
       initials: initials(s.name),
       status: label,
       tone,
@@ -166,7 +172,7 @@ export default class DeliveriesPage {
   protected readonly invoice = computed(() => {
     const rc = this.receiving();
     const p = this.selected();
-    if (!rc || rc.ref !== p.ref) return null;
+    if (!rc || !p || rc.ref !== p.ref) return null;
     const ordered = orderTotal(p);
     const total = p.lines.reduce((a, _, j) => a + (rc.lines[j].damaged ? 0 : rc.lines[j].receivedQty) * rc.lines[j].invoicePrice, 0);
     const d = total - ordered;
@@ -174,11 +180,12 @@ export default class DeliveriesPage {
   });
 
   protected supplierOf(p: PurchaseOrder) {
-    return SUPPLIERS.find((s) => s.id === p.supplierId)!;
+    // `orders` only holds orders from the organization's suppliers, so the lookup always succeeds.
+    return this.supplierService.supplier(p.supplierId) as Supplier;
   }
 
   protected supplierIndex(p: PurchaseOrder) {
-    return SUPPLIERS.findIndex((s) => s.id === p.supplierId);
+    return this.supplierService.suppliers.findIndex((s) => s.id === p.supplierId);
   }
 
   protected statusOf(p: PurchaseOrder) {
@@ -194,6 +201,7 @@ export default class DeliveriesPage {
 
   protected startReceive() {
     const p = this.selected();
+    if (!p) return;
     this.receiving.set({ ref: p.ref, photo: null, lines: p.lines.map((l) => ({ receivedQty: l.orderedQty, invoicePrice: l.unitPrice, damaged: false })) });
   }
 

@@ -1,7 +1,7 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import type { AuthTokens, SessionInfo } from '@pm/models';
+import type { AuthTokens, SessionInfo } from '@pm/contracts';
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { normalizeEmail } from '../accounts/accounts';

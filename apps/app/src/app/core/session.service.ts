@@ -7,15 +7,15 @@ import {
   signal,
 } from '@angular/core';
 import type { Location, Role, User } from '@pm/models';
-import { AuthStore } from './auth.store';
-import { LOCATIONS } from './seed';
+import { AuthService } from './auth.service';
+import { LOCATIONS } from '../data/seed';
 
 const RANK: Record<Role, number> = { employee: 0, manager: 1, owner: 2 };
 
 /** Who is signed in and which location they are looking at. */
 @Injectable({ providedIn: 'root' })
-export class SessionStore {
-  private readonly auth = inject(AuthStore);
+export class SessionService {
+  private readonly auth = inject(AuthService);
 
   /** The role from the server. The API enforces it whatever the UI previews. */
   readonly realRole = computed<Role>(
@@ -38,7 +38,7 @@ export class SessionStore {
 
   readonly user = computed<User>(() => {
     const u = this.auth.session()?.user;
-    if (!u) throw new Error('SessionStore.user read while signed out');
+    if (!u) throw new Error('SessionService.user read while signed out');
     return { ...u, role: this.role() };
   });
   readonly organization = computed(
@@ -56,10 +56,23 @@ export class SessionStore {
     })),
   );
   readonly locationId = linkedSignal(() => this.locations()[0]?.id ?? '');
-  readonly location = computed(
+  /** The selected location. An organization without locations is treated as one restaurant-wide location. */
+  readonly location = computed<Location & { scale: number }>(
     () =>
       this.locations().find((l) => l.id === this.locationId()) ??
-      this.locations()[0],
+      this.locations()[0] ?? {
+        id: '',
+        label: this.organization(),
+        inventoryValue: 0,
+        lowStockCount: 0,
+        scale: 1,
+      },
+  );
+  /** "Organization · Location" for page subtitles; just the organization when it has no locations. */
+  readonly place = computed(() =>
+    this.locations().length
+      ? `${this.organization()} · ${this.location().label}`
+      : this.organization(),
   );
   readonly isEmployee = computed(() => this.role() === 'employee');
 

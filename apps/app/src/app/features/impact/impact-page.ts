@@ -8,7 +8,7 @@ import { MatSliderModule } from '@angular/material/slider';
 import { RouterLink } from '@angular/router';
 import { eur, eurSigned, grossMargin, pct, pp, restorePrice, weightedAverageCost } from '@pm/models';
 import { EurPipe, EurSignedPipe, Meter, PctPipe, StatTile, ToastService, UiTone } from '@pm/ui';
-import { CostedItem, MenuStore } from '../../data/menu.store';
+import { CostedItem, MenuService } from '../menus/menu.service';
 import { OIL_LOTS, OIL_PRICE_NEW, OIL_PRICE_OLD } from '../../data/seed';
 
 type Metric = 'margin' | 'cost' | 'fc';
@@ -38,7 +38,7 @@ const SORTERS: Record<Sort, (a: CostedItem, b: CostedItem) => number> = {
   styleUrl: './impact-page.scss',
 })
 export default class ImpactPage {
-  private readonly menu = inject(MenuStore);
+  private readonly menu = inject(MenuService);
   private readonly toast = inject(ToastService);
 
   /** `?item=` from the URL selects a dish. */
@@ -76,14 +76,14 @@ export default class ImpactPage {
   protected readonly stats = computed(() => {
     const a = this.affected;
     const deltas = a.map((i) => i.costDelta);
-    const avgPP = a.reduce((s, i) => s + i.marginDelta, 0) / a.length;
+    const avgPP = a.length ? a.reduce((s, i) => s + i.marginDelta, 0) / a.length : null;
     const monthly = a.reduce((s, i) => s + i.monthlyImpact, 0);
     const stats: { label: string; value: string; note: string; tone: UiTone }[] = [
       { label: 'Çmimi i blerjes', value: eur(OIL_PRICE_OLD) + ' → ' + eur(OIL_PRICE_NEW), note: 'për litër · +' + eur(OIL_PRICE_NEW - OIL_PRICE_OLD), tone: 'text' },
       { label: 'Ndryshimi', value: '+15,0 %', note: 'Mbi pragun e alarmit 10%', tone: 'crit' },
       { label: 'Artikuj të prekur', value: String(a.length), note: 'nga ' + this.menu.items.length + ' në menu', tone: 'text' },
-      { label: 'Kosto shtesë / porcion', value: '+' + eur(Math.min(...deltas)) + ' – ' + eur(Math.max(...deltas)), note: 'varet nga ml e përdorur', tone: 'text' },
-      { label: 'Ndryshimi mesatar i marzhit', value: pp(avgPP), note: 'për artikujt e prekur', tone: 'crit' },
+      { label: 'Kosto shtesë / porcion', value: a.length ? '+' + eur(Math.min(...deltas)) + ' – ' + eur(Math.max(...deltas)) : '–', note: 'varet nga ml e përdorur', tone: 'text' },
+      { label: 'Ndryshimi mesatar i marzhit', value: avgPP === null ? '–' : pp(avgPP), note: 'për artikujt e prekur', tone: 'crit' },
       { label: 'Fitimi bruto mujor', value: eurSigned(monthly), note: 'Vlerësim · vëllimi i shtatorit', tone: 'crit' },
     ];
     return stats;
@@ -104,10 +104,14 @@ export default class ImpactPage {
     }));
   });
 
-  protected readonly selected = computed(() => this.menu.item(this.selectedId()));
+  /** The picked dish, else the first affected one; null when no dish uses the ingredient. */
+  protected readonly selected = computed<CostedItem | null>(
+    () => this.affected.find((i) => i.id === this.selectedId()) ?? this.affected[0] ?? null,
+  );
 
   protected readonly recipeLines = computed(() => {
     const s = this.selected();
+    if (!s) return [];
     return [
       { name: `Vaj ulliri (${Math.round(s.oilLitres * 1000)} ml)`, before: s.oilLitres * OIL_PRICE_OLD, now: s.oilLitres * OIL_PRICE_NEW, changed: true },
       ...s.recipe.map((l) => ({ name: l.name, before: l.cost, now: l.cost, changed: false })),
@@ -116,14 +120,19 @@ export default class ImpactPage {
 
   // ---- what-if ------------------------------------------------------------
 
-  protected readonly testPrice = computed(() => this.testPrices()[this.selectedId()] ?? this.selected().price);
+  protected readonly testPrice = computed(() => {
+    const s = this.selected();
+    return s ? (this.testPrices()[s.id] ?? s.price) : 0;
+  });
   protected readonly whatIf = computed(() => {
     const s = this.selected();
+    if (!s) return null;
     const p = this.testPrice();
     const margin = grossMargin(p, s.newCost);
     const delta = margin - s.newMargin;
     const tone: UiTone = delta > 0.0005 ? 'accent' : delta < -0.0005 ? 'crit' : 'text';
     return {
+      s,
       margin,
       delta: Math.abs(delta) < 0.0005 ? 'Pa ndryshim' : pp(delta) + ' ndaj çmimit aktual',
       tone: 'tone-' + (tone === 'text' ? 'neutral' : tone),
@@ -135,7 +144,10 @@ export default class ImpactPage {
     };
   });
 
-  protected readonly inReview = computed(() => this.menu.priceReview().includes(this.selectedId()));
+  protected readonly inReview = computed(() => {
+    const s = this.selected();
+    return !!s && this.menu.priceReview().includes(s.id);
+  });
   protected readonly reviewNote = computed(() => {
     const n = this.menu.priceReview().length;
     const base = 'Çmimet e menusë ndryshojnë vetëm kur ndryshon artikullin e menusë.';
@@ -143,17 +155,20 @@ export default class ImpactPage {
   });
 
   protected setTestPrice(value: number | string) {
+    const id = this.selected()?.id;
     const p = typeof value === 'number' ? value : parseFloat(String(value).replace(',', '.'));
-    if (isFinite(p) && p > 0) this.testPrices.update((t) => ({ ...t, [this.selectedId()]: Math.round(p * 100) / 100 }));
+    if (id && isFinite(p) && p > 0) this.testPrices.update((t) => ({ ...t, [id]: Math.round(p * 100) / 100 }));
   }
 
   protected resetTestPrice() {
-    const id = this.selectedId();
+    const id = this.selected()?.id;
+    if (!id) return;
     this.testPrices.update((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== id)));
   }
 
   protected toggleReview() {
     const s = this.selected();
+    if (!s) return;
     const added = this.menu.toggleReview(s.id);
     this.toast.show(
       added ? `${s.name} me ${eur(this.testPrice())} u shtua në rishikimin e çmimeve. Çmimi i menusë nuk ndryshoi.` : `${s.name} u hoq nga rishikimi i çmimeve`,

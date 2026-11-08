@@ -5,9 +5,9 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { ExpenseCategory, eurInt, parseDecimal, pct } from '@pm/models';
 import { ChipOption, EurIntPipe, FilterChips, Meter, PageHeader, PctPipe, Pill, StatTile, ToastService, UiTone } from '@pm/ui';
-import { ExpensesStore } from '../../data/expenses.store';
-import { SessionStore } from '../../data/session.store';
-import { EXPENSE_CATEGORIES, OPEN_DAYS, RESTAURANT, REVENUE_BY_DAY, TODAY } from '../../data/seed';
+import { ExpensesService } from '../../data/expenses.service';
+import { SessionService } from '../../core/session.service';
+import { EXPENSE_CATEGORIES, OPEN_DAYS, REVENUE_BY_DAY, TODAY } from '../../data/seed';
 import { DatePipe } from '@angular/common';
 
 const CATEGORY_IDS = Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[];
@@ -20,8 +20,8 @@ const CATEGORY_IDS = Object.keys(EXPENSE_CATEGORIES) as ExpenseCategory[];
   styleUrl: './expenses-page.scss',
 })
 export default class ExpensesPage {
-  protected readonly store = inject(ExpensesStore);
-  private readonly session = inject(SessionStore);
+  protected readonly store = inject(ExpensesService);
+  private readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
 
   protected readonly today = TODAY;
@@ -29,7 +29,7 @@ export default class ExpensesPage {
   protected readonly categoryIds = CATEGORY_IDS;
 
   protected readonly summary = computed(
-    () => `Tetor 2026 · ${RESTAURANT} · ${this.session.location().label} · ${OPEN_DAYS.length} ditë pune (mbyllur të hënave)`,
+    () => `Tetor 2026 · ${this.session.place()} · ${OPEN_DAYS.length} ditë pune (mbyllur të hënave)`,
   );
 
   protected readonly goals: ChipOption[] = [

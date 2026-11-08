@@ -47,7 +47,7 @@
           </thead>
           <tbody>
             @for (r of rows(); track r.item.id) {
-              <tr class="is-clickable" [class.is-picked]="r.item.id === selectedId()" (click)="selectedId.set(r.item.id)">
+              <tr class="is-clickable" [class.is-picked]="r.item.id === selected()?.id" (click)="selectedId.set(r.item.id)">
                 <td>
                   <div class="pm-strong">{{ r.item.name }}</div>
                   <div class="pm-sub">{{ r.item.category }} · {{ r.item.oilLitres * 1000 }} ml vaj / porcion</div>
@@ -62,6 +62,8 @@
                   </div>
                 </td>
               </tr>
+            } @empty {
+              <tr><td colspan="5" class="pm-muted">Asnjë pjatë e menusë nuk përdor këtë përbërës.</td></tr>
             }
           </tbody>
         </table>
@@ -72,79 +74,85 @@
       </p>
     </section>
 
-    @let s = selected();
-    @let w = whatIf();
-    <aside class="pm-panel pm-col-side">
-      <div>
-        <div class="pm-eyebrow">{{ s.category }} · shitet {{ s.price | eur }}</div>
-        <h2 class="dish">{{ s.name }}</h2>
-      </div>
-      <table class="pm-table recipe">
-        <thead>
-          <tr><th>Kosto e recetës / porcion</th><th class="pm-num">Para</th><th class="pm-num">Tani</th></tr>
-        </thead>
-        <tbody>
-          @for (l of recipeLines(); track l.name) {
-            <tr [class.is-changed]="l.changed">
-              <td>{{ l.name }}</td>
-              <td class="pm-num">{{ l.before | eur }}</td>
-              <td class="pm-num">{{ l.now | eur }}</td>
+    @if (whatIf(); as w) {
+      @let s = w.s;
+      <aside class="pm-panel pm-col-side">
+        <div>
+          <div class="pm-eyebrow">{{ s.category }} · shitet {{ s.price | eur }}</div>
+          <h2 class="dish">{{ s.name }}</h2>
+        </div>
+        <table class="pm-table recipe">
+          <thead>
+            <tr><th>Kosto e recetës / porcion</th><th class="pm-num">Para</th><th class="pm-num">Tani</th></tr>
+          </thead>
+          <tbody>
+            @for (l of recipeLines(); track l.name) {
+              <tr [class.is-changed]="l.changed">
+                <td>{{ l.name }}</td>
+                <td class="pm-num">{{ l.before | eur }}</td>
+                <td class="pm-num">{{ l.now | eur }}</td>
+              </tr>
+            }
+            <tr class="total">
+              <td>Kosto e përbërësve</td>
+              <td class="pm-num">{{ s.oldCost | eur }}</td>
+              <td class="pm-num">{{ s.newCost | eur }}</td>
             </tr>
-          }
-          <tr class="total">
-            <td>Kosto e përbërësve</td>
-            <td class="pm-num">{{ s.oldCost | eur }}</td>
-            <td class="pm-num">{{ s.newCost | eur }}</td>
-          </tr>
-          <tr><td>Fitimi bruto / porcion</td><td class="pm-num">{{ s.price - s.oldCost | eur }}</td><td class="pm-num">{{ s.price - s.newCost | eur }}</td></tr>
-          <tr><td>Marzhi bruto</td><td class="pm-num">{{ s.oldMargin | pct }}</td><td class="pm-num pm-strong">{{ s.newMargin | pct }}</td></tr>
-          <tr><td>Kosto e ushqimit</td><td class="pm-num">{{ 1 - s.oldMargin | pct }}</td><td class="pm-num">{{ 1 - s.newMargin | pct }}</td></tr>
-        </tbody>
-      </table>
+            <tr><td>Fitimi bruto / porcion</td><td class="pm-num">{{ s.price - s.oldCost | eur }}</td><td class="pm-num">{{ s.price - s.newCost | eur }}</td></tr>
+            <tr><td>Marzhi bruto</td><td class="pm-num">{{ s.oldMargin | pct }}</td><td class="pm-num pm-strong">{{ s.newMargin | pct }}</td></tr>
+            <tr><td>Kosto e ushqimit</td><td class="pm-num">{{ 1 - s.oldMargin | pct }}</td><td class="pm-num">{{ 1 - s.newMargin | pct }}</td></tr>
+          </tbody>
+        </table>
 
-      <div class="what-if">
-        <div class="pm-spread">
-          <span class="what-if-title">Po sikur?</span>
-          <span class="tag">Hipotetike · e pazbatuar</span>
-        </div>
-        <p class="tone-neutral small">Testo një çmim shitjeje për {{ s.name }}. Çmimi aktual: {{ s.price | eur }}.</p>
-        <div class="price-input">
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>Çmim testues (€)</mat-label>
-            <input matInput type="number" step="0.10" min="0" [value]="testPrice().toFixed(2)" (change)="setTestPrice($any($event.target).value)" />
-          </mat-form-field>
-          <mat-slider [min]="w.min" [max]="w.max" step="0.1" aria-label="Çmim testues">
-            <input matSliderThumb [value]="testPrice()" (valueChange)="setTestPrice($event)" />
-          </mat-slider>
-        </div>
-        <div class="compare">
-          <div>
-            <span class="pm-note">Marzhi me {{ s.price | eur }}</span>
-            <strong>{{ s.newMargin | pct }}</strong>
+        <div class="what-if">
+          <div class="pm-spread">
+            <span class="what-if-title">Po sikur?</span>
+            <span class="tag">Hipotetike · e pazbatuar</span>
           </div>
-          <div>
-            <span class="pm-note">Marzhi me {{ testPrice() | eur }}</span>
-            <strong [class]="w.tone">{{ w.margin | pct }}</strong>
-            <span class="pm-strong small" [class]="w.tone">{{ w.delta }}</span>
+          <p class="tone-neutral small">Testo një çmim shitjeje për {{ s.name }}. Çmimi aktual: {{ s.price | eur }}.</p>
+          <div class="price-input">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Çmim testues (€)</mat-label>
+              <input matInput type="number" step="0.10" min="0" [value]="testPrice().toFixed(2)" (change)="setTestPrice($any($event.target).value)" />
+            </mat-form-field>
+            <mat-slider [min]="w.min" [max]="w.max" step="0.1" aria-label="Çmim testues">
+              <input matSliderThumb [value]="testPrice()" (valueChange)="setTestPrice($event)" />
+            </mat-slider>
           </div>
+          <div class="compare">
+            <div>
+              <span class="pm-note">Marzhi me {{ s.price | eur }}</span>
+              <strong>{{ s.newMargin | pct }}</strong>
+            </div>
+            <div>
+              <span class="pm-note">Marzhi me {{ testPrice() | eur }}</span>
+              <strong [class]="w.tone">{{ w.margin | pct }}</strong>
+              <span class="pm-strong small" [class]="w.tone">{{ w.delta }}</span>
+            </div>
+          </div>
+          <div class="facts small">
+            <span>Fitimi bruto / porcion: <strong>{{ w.grossProfit | eur }}</strong></span>
+            <span>
+              Ndryshimi mujor i fitimit bruto: <strong [class]="w.tone">{{ w.monthly | eurSigned }}</strong>
+              <span class="pm-muted"> nëse vëllimi mbetet {{ s.soldPerMonth }}/muaj</span>
+            </span>
+            <span>Për të rikthyer marzhin {{ s.oldMargin | pct }}: <strong>{{ w.restore | eur }}</strong></span>
+          </div>
+          <div class="pm-row">
+            <button matButton="filled" (click)="toggleReview()">
+              {{ inReview() ? 'Hiq nga rishikimi i çmimeve' : 'Shto ' + (testPrice() | eur) + ' në rishikimin e çmimeve' }}
+            </button>
+            <button matButton="outlined" (click)="setTestPrice(w.restore)">Provo {{ w.restore | eur }}</button>
+            <button matButton (click)="resetTestPrice()">Rivendos</button>
+          </div>
+          <p class="pm-note">{{ reviewNote() }}</p>
         </div>
-        <div class="facts small">
-          <span>Fitimi bruto / porcion: <strong>{{ w.grossProfit | eur }}</strong></span>
-          <span>
-            Ndryshimi mujor i fitimit bruto: <strong [class]="w.tone">{{ w.monthly | eurSigned }}</strong>
-            <span class="pm-muted"> nëse vëllimi mbetet {{ s.soldPerMonth }}/muaj</span>
-          </span>
-          <span>Për të rikthyer marzhin {{ s.oldMargin | pct }}: <strong>{{ w.restore | eur }}</strong></span>
-        </div>
-        <div class="pm-row">
-          <button matButton="filled" (click)="toggleReview()">
-            {{ inReview() ? 'Hiq nga rishikimi i çmimeve' : 'Shto ' + (testPrice() | eur) + ' në rishikimin e çmimeve' }}
-          </button>
-          <button matButton="outlined" (click)="setTestPrice(w.restore)">Provo {{ w.restore | eur }}</button>
-          <button matButton (click)="resetTestPrice()">Rivendos</button>
-        </div>
-        <p class="pm-note">{{ reviewNote() }}</p>
-      </div>
-    </aside>
+      </aside>
+    } @else {
+      <aside class="pm-panel pm-col-side">
+        <h2>Ende pa pjata të prekura</h2>
+        <p class="pm-muted">Asnjë recetë e menusë nuk përdor vajin e ullirit. Kur të shtohen pjata që e përdorin, këtu do të shihni koston e recetës dhe mund të testoni një çmim të ri.</p>
+      </aside>
+    }
   </div>
 </div>

@@ -9,25 +9,13 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
-import type { AuthTokens, LoginRequest, SessionInfo } from '@pm/models';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { LoginRequest, type AuthTokens, type SessionInfo } from '@pm/contracts';
 import type { CookieOptions, Request, Response } from 'express';
 import type { Env } from '../config/env';
 import { CurrentUser, Public, type AuthUser } from './auth-user';
 import { AuthService, type IssuedTokens } from './auth.service';
 
 export const REFRESH_COOKIE = 'pm_refresh';
-
-class LoginDto implements LoginRequest {
-  @IsEmail()
-  @MaxLength(254)
-  email!: string;
-
-  @IsString()
-  @MinLength(1)
-  @MaxLength(200)
-  password!: string;
-}
 
 @Controller('auth')
 export class AuthController {
@@ -41,7 +29,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   async login(
-    @Body() body: LoginDto,
+    @Body() body: LoginRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthTokens> {
     return this.respond(res, await this.auth.login(body.email, body.password));

@@ -1,7 +1,7 @@
 import { Component, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { SessionStore } from '../../data/session.store';
+import { SessionService } from '../../core/session.service';
 
 /** Sections outside the first design phase. */
 @Component({
@@ -22,5 +22,5 @@ import { SessionStore } from '../../data/session.store';
 export default class PlaceholderPage {
   /** From route data. */
   readonly title = input('');
-  protected readonly session = inject(SessionStore);
+  protected readonly session = inject(SessionService);
 }

@@ -2,7 +2,7 @@
 
 Restaurant profitability platform for owners, managers and kitchen staff. It covers food cost, menu engineering, supplier price changes and their impact on dishes, purchasing and goods receiving, daily POS sales import into stock, fixed expenses against a monthly profit target, and opening checklists. Mock restaurant: Taberna Alba, with two locations in Valencia.
 
-**Status:** the UI phase is done. The backend has started: `apps/api` (NestJS + Postgres + Drizzle) handles **auth, accounts and the menu**. The other screens still run on mock data from `@pm/fixtures` and move over one store at a time.
+**Status:** the UI phase is done. The backend has started: `apps/api` (NestJS + Postgres + Drizzle) handles **auth, accounts, the menu, suppliers and ingredients**. The other screens still run on mock data from `@pm/fixtures` and move over one service at a time.
 
 ## Commands
 
@@ -24,14 +24,14 @@ pnpm exec nx test ui                                      # pipes + components (
 pnpm exec nx build app                                    # production build
 ```
 
-`app` has no unit-test target yet; its logic lives in `@pm/models` (tested) and in the stores.
+`app` has no unit-test target yet; its logic lives in `@pm/models` (tested) and in the services.
 
 ## Before pushing
 
 Never push without the user asking. Pushing to `main` redeploys the app on Vercel, so check the Vercel deployment before and after every push.
 
 Vercel serves **only the Angular app**; the API deploys separately to the user's VPS (not set up yet):
-- `.vercelignore` keeps `apps/api`, `apps/app-e2e`, `docker-compose.yml` and `design/` out of the upload. The app build must never import from `apps/api`; shared code goes in `@pm/models`.
+- `.vercelignore` keeps `apps/api`, `apps/app-e2e`, `docker-compose.yml` and `design/` out of the upload. The app build must never import from `apps/api`; shared code goes in `@pm/models` or `@pm/contracts`.
 - `vercel.json`: `pnpm install --frozen-lockfile`, then `nx build app`. The SPA rewrite skips `/api/*`, so API calls 404 cleanly and the login page shows its "Nuk u lidh me serverin" error. `ignoreCommand` skips a deploy when a commit only touches the API, docs or local setup.
 - Node 24 and pnpm 10.32.1 are pinned via `engines` and `packageManager` in `package.json`. A stale `pnpm-lock.yaml` fails the Vercel build.
 - **Sign-in doesn't work on Vercel until the API is on the VPS** (see Roadmap → Hosting). Tell the user before pushing anything that depends on the API.
@@ -44,13 +44,16 @@ Vercel serves **only the Angular app**; the API deploys separately to the user's
 | `app` | `apps/app` | The management app: Angular 22, Material 3, zoneless, standalone components, signals |
 | `api` | `apps/api` | NestJS 11 + Drizzle + Postgres. Global prefix `/api` |
 | `app-e2e` | `apps/app-e2e` | Playwright. `src/example.spec.ts` is still the generator stub and would fail |
-| `@pm/models` | `libs/shared/models` | Plain TypeScript: entities, business formulas, number formatting, and the API contract (`SessionInfo`, `AuthTokens`, `MenuItemPatch`). Shared by app and API, so no Angular or Nest imports |
-| `@pm/fixtures` | `libs/shared/fixtures` | The Taberna Alba demo data (formerly `apps/app/src/app/data/seed.ts`). The API seed loads it; stores not yet on the API still import it via `data/seed.ts` |
+| `@pm/models` | `libs/shared/models` | Plain TypeScript: entities (also the API's response shapes, e.g. `MenuItem`, `Supplier`), business formulas, number formatting. Shared by app and API, so no Angular or Nest imports |
+| `@pm/contracts` | `libs/shared/contracts` | The HTTP contract: request DTO classes with `class-validator` decorators (`LoginRequest`, `MenuItemPatch`) and response interfaces (`AuthTokens`, `SessionInfo`). The API uses the classes in `@Body()`; the app imports **types only** (lint-enforced), so class-validator stays out of the bundle |
+| `@pm/fixtures` | `libs/shared/fixtures` | The Taberna Alba demo data (formerly `apps/app/src/app/data/seed.ts`). The API seed loads it; services not yet on the API still import it via `data/seed.ts` |
 | `@pm/ui` | `libs/ui` | Design tokens, the Material 3 theme, shared components and the format pipes |
 
 Inside `apps/app/src/app/`:
 - `shell/`: sticky header (logo, location select, dev-only role preview, notifications menu, avatar with the account menu and "Dil" logout), pill navigation, and the pinned "Detyrat ditore" progress button.
-- `data/`: `*.store.ts` are root-provided signal stores. **API-backed:** `auth.store.ts` (access token in memory, refresh token in an httpOnly cookie, `restore()` on page load), `session.store.ts` (user, role and locations from `GET /api/me`), `menu.store.ts` (`GET/PATCH /api/menu/items`, optimistic updates). **Still mock:** tasks, stock, purchasing, expenses, alerts, sales (`seed.ts` re-exports `@pm/fixtures`). `auth.interceptor.ts` adds the Bearer token and retries once after a refresh on 401.
+- `core/`: app-wide, root-provided: `auth.service.ts` (access token in memory, refresh token in an httpOnly cookie, `restore()` on page load), `session.service.ts` (user, role and locations from `GET /api/me`), `auth.interceptor.ts` (adds the Bearer token, retries once after a refresh on 401), and `route-data.ts` (`withData()`, see Conventions → Data services).
+- `features/<screen>/*.service.ts`: **API-backed** data services, owned by the feature that owns the domain and provided per route with `withData()`: `menus/menu.service.ts` (`GET/PATCH /api/menu/items`, optimistic updates), `suppliers/suppliers.service.ts` (`GET /api/suppliers`, `GET /api/ingredients`). Other features may inject them when their route provides them.
+- `data/`: **still mock**, root-provided until their slice moves to the API: tasks, stock, purchasing, expenses, alerts, sales (`*.service.ts`; `seed.ts` re-exports `@pm/fixtures`). Root services must not inject feature services.
 - `features/<screen>/<screen>-page.ts`: lazy-loaded route components (default export), each with `.html` and `.scss` files. Dialogs sit next to their screen: `suppliers/order-dialog.ts` (also used by sales) and `tasks/report-issue-dialog.ts`.
 - `app.routes.ts`: `/login` (`features/login`) sits outside the shell. Everything else renders inside `Shell` behind `signedIn` (redirects to `/login?returnUrl=…`). `managersOnly` sends the employee role to `/tasks`, `menuLoaded` loads the menu before any manager screen activates (screens read `menu.items` synchronously), and `''` redirects by role. Inventory, reports and settings use `placeholder-page`.
 
@@ -59,6 +62,7 @@ Inside `apps/api/src/`:
 - `auth/`: login, refresh rotation (reuse of a spent refresh token revokes all of the user's sessions), logout, `GET /me`. `JwtAuthGuard` and `RolesGuard` are global: every route needs a token unless `@Public()`, and `@Roles(...MANAGERS)` mirrors `managersOnly`.
 - `accounts/accounts.ts`: `createOrganization` and `addMember`, used by the seed and the `create-account` CLI (and later the admin dashboard).
 - `menu/`: the first data domain.
+- `suppliers/`: suppliers and ingredients, read-only for now (see Conventions → Suppliers are shared).
 - `testing/test-db.ts`: PGlite with all migrations, for service tests.
 
 Reserved names: `apps/web` is for the future **public marketing site**, and `apps/api` for the NestJS backend. Don't call the management app "web".
@@ -86,10 +90,13 @@ Roles come from the user's membership (`owner` and `manager` see everything; `em
   - Use Material components for controls: buttons (`matButton="filled|outlined"`), button toggles for segmented controls, `pm-filter-chips` (a chip listbox) for pill filters, outlined form fields, select, slider, checkbox, `MatDialog`, and the snackbar via `ToastService`.
   - Data tables and charts are plain HTML/SVG with the global classes `pm-table`, `pm-panel`, `pm-tiles`, `pm-columns`, `pm-fact` and the rest in `_base.scss`. No chart library.
 - **Tones:** `UiTone` (`accent | warn | crit | neutral | puzzle | strong | text`) drives pills, stat values, meters and sparklines. Use it rather than passing colors around.
+- **Data services (app):** name them `*.service.ts` / `*Service`, never "store". API reads use `httpResource` (stable in Angular 22), gated on `AuthService.signedIn()`; mutations use `HttpClient` observables. Never `firstValueFrom`/promises in services. A feature data service is `@Injectable()` without `providedIn`, implements `Loadable`, and is provided on its routes via `...withData(MenuService, …)`, whose guard waits for the resources (screens read them synchronously) and revalidates on revisits. Only app-wide state (`core/`) is `providedIn: 'root'`. Dialogs opened from a feature get the opener's `Injector` (see `openOrderDialog`).
 - **Angular style:** signals everywhere (`signal`, `computed`, `input()`, `model()`, `output()`), `inject()`, built-in control flow (`@if`, `@for`, `@let`), no NgModules. Selector prefix `pm-`. File names follow Angular 20+ conventions (`overview-page.ts`, no `.component` suffix). Query params bind to inputs (`withComponentInputBinding`).
-- **Business rules live in `@pm/models`** (`formulas.ts`), with unit tests. Stores compose them. Components only shape data for display. The API reuses the same functions; never duplicate a formula server-side.
+- **Business rules live in `@pm/models`** (`formulas.ts`), with unit tests. Services compose them. Components only shape data for display. The API reuses the same functions; never duplicate a formula server-side.
 - **Multi-tenancy:** every tenant table has `org_id`, and every service method takes `orgId` from `@CurrentUser()`; never from the request body or URL. Dish and location ids are slugs, unique per organization (composite primary keys).
-- **API style:** controllers stay thin; DTO classes with `class-validator` implement the `@pm/models` contract types (the global `ValidationPipe` whitelists and rejects unknown fields). Config comes only from env vars, parsed in `config/env.ts`.
+- **Suppliers are shared:** `supplier` and `supplier_product` are global (a directory many restaurants buy from); `org_supplier` (terms, contact, standing) and `org_product` (price paid, ingredient list) are the per-org relationship. Every buyer–supplier row (deliveries, later purchase orders) carries both `org_id` and `supplier_id`, so a future supplier portal can query by `supplier_id`. `supplier.account_org_id` is reserved for the supplier's own login. The API still returns `Supplier.id` as the slug.
+- **Shared DTOs:** request bodies and non-entity responses are defined once in `@pm/contracts` and used by both sides. Never redeclare a DTO in a controller or a service.
+- **API style:** controllers stay thin and take `@pm/contracts` DTO classes in `@Body()` (the global `ValidationPipe` whitelists and rejects unknown fields). Config comes only from env vars, parsed in `config/env.ts`.
 - **Responsive:** layouts must work at 390px with no horizontal page scroll. Wide tables sit in `.pm-table-wrap`.
 
 ## Domain rules (see `docs/design-spec.md` §5–6)
@@ -111,8 +118,8 @@ Roles come from the user's membership (`owner` and `manager` see everything; `em
 
 ## Roadmap
 
-1. **Backend, in slices.** Done: auth, accounts, menu. Next, one store at a time: suppliers + ingredients/purchasing → deliveries → stock + sales import → expenses → tasks → alerts. Pattern: schema + migration, seed from `@pm/fixtures`, service tests on PGlite, store loads over HTTP (guard-load it if screens read it synchronously), screens unchanged. Drop the store's `seed` import when done.
-2. **Admin dashboard:** a `superadmin` concept, `/admin` endpoints on top of `accounts.ts` (create orgs and users, usage metrics), and an admin route or app. Also an org picker for users with several memberships (login currently picks the oldest).
+1. **Backend, in slices.** Done: auth, accounts, menu, suppliers + ingredients. Next, one service at a time: deliveries (purchase orders, linking `supplier_delivery`; then supplier metrics and alerts derive from them) → stock + sales import → expenses → tasks → alerts. Pattern: schema + migration, seed from `@pm/fixtures`, service tests on PGlite, the service moves into its feature with `httpResource` + `withData()`, screens unchanged, DTOs in `@pm/contracts`. Drop the `seed` import when done.
+2. **Admin dashboard:** a `superadmin` concept, `/admin` endpoints on top of `accounts.ts` (create orgs and users, usage metrics), and an admin route or app. Also an org picker for users with several memberships (login currently picks the oldest). Later: a **supplier portal** (`organization.kind` = supplier, linked via `supplier.account_org_id`) where suppliers see orders from all their restaurant customers, and merging duplicate restaurant-created suppliers.
 3. **Hosting:** the app is on Vercel; the API will run on the user's VPS (deferred). The API is env-configured (`DATABASE_URL`, `JWT_SECRET`, `API_PORT`/`PORT`, `CORS_ORIGINS`). The app calls `/api` on its own origin, so the simplest hookup is a Vercel rewrite `/api/:path*` → `https://<vps>/api/:path*` (same-origin, so the `SameSite=lax` refresh cookie and no-CORS setup keep working). **Until then the Vercel deployment cannot sign in.**
 4. **Phase-2 screens** that are placeholders today: Inventory, Reports, Settings. These actions also only show a toast for now: record a delivery, add an ingredient, menu builder, edit task templates.
 5. **Public site:** `apps/web`.

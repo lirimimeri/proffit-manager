@@ -9,11 +9,12 @@
     }
   </section>
 
+  @if (detail(); as d) {
   <div class="pm-columns">
     <section class="list">
       @for (v of visible(); track v.s.id) {
         @let st = status(v.s);
-        <button type="button" class="pm-card-button" [class.is-selected]="v.s.id === selected().s.id" (click)="select(v.s.id)">
+        <button type="button" class="pm-card-button" [class.is-selected]="v.s.id === d.s.id" (click)="select(v.s.id)">
           <pm-avatar [text]="initialsOf(v.s.name)" [tint]="v.index" />
           <span class="who">
             <span class="name">{{ v.s.name }}</span>
@@ -27,7 +28,6 @@
       }
     </section>
 
-    @let d = detail();
     <section class="pm-panel detail">
       <div class="detail-head">
         <pm-avatar [text]="d.initials" [tint]="d.index" [size]="56" />
@@ -87,4 +87,10 @@
       </div>
     </section>
   </div>
+  } @else {
+    <section class="pm-panel">
+      <h2>Ende pa furnitorë</h2>
+      <p class="pm-muted">Restoranti nuk ka ende furnitorë të lidhur. Kur të shtohen, këtu do të shihni kushtet, çmimet dhe dorëzimet e tyre.</p>
+    </section>
+  }
 </div>

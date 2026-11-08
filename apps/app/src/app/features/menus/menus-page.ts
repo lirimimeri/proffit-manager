@@ -7,9 +7,10 @@ import { MatSliderModule } from '@angular/material/slider';
 import { Router, RouterLink } from '@angular/router';
 import { IngredientStatus, MenuClass, eur, eurInt, grossMargin, int, pct, priceForMargin, signedPct } from '@pm/models';
 import { ChipOption, EurIntPipe, EurPipe, FilterChips, PageHeader, PctPipe, Pill, Sparkline, StatTile, ToastService, UiTone } from '@pm/ui';
-import { EngineeredItem, MenuStore } from '../../data/menu.store';
-import { INGREDIENTS, MENU_CATEGORIES, OIL_PRICE_NEW, SUPPLIERS } from '../../data/seed';
+import { EngineeredItem, MenuService } from './menu.service';
+import { MENU_CATEGORIES, OIL_PRICE_NEW } from '../../data/seed';
 import { changeTone, priceHistory } from '../shared/price-trend';
+import { SuppliersService } from '../suppliers/suppliers.service';
 
 export const MENU_CLASS: Record<MenuClass, { label: string; tone: UiTone; color: string }> = {
   star: { label: 'Yll', tone: 'accent', color: 'var(--color-accent-500)' },
@@ -44,7 +45,8 @@ type IngFilter = 'all' | 'up' | 'stock';
   styleUrl: './menus-page.scss',
 })
 export default class MenusPage {
-  protected readonly menu = inject(MenuStore);
+  protected readonly menu = inject(MenuService);
+  private readonly supplierService = inject(SuppliersService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
@@ -67,7 +69,7 @@ export default class MenusPage {
     });
   }
 
-  protected readonly summary = `${this.menu.items.length} pjata · 4 kategori · kostot llogariten nga recetat me çmimet e fundit të furnitorëve`;
+  protected readonly summary = `${this.menu.items.length} pjata · ${new Set(this.menu.items.map((i) => i.category)).size} kategori · kostot llogariten nga recetat me çmimet e fundit të furnitorëve`;
 
   protected readonly stats = computed(() => {
     const rows = this.menu.engineered();
@@ -75,7 +77,7 @@ export default class MenusPage {
     const revenue = rows.reduce((a, i) => a + i.currentPrice * i.soldPerMonth, 0);
     const portions = rows.reduce((a, i) => a + i.soldPerMonth, 0);
     return [
-      { label: 'Marzhi bruto mesatar', value: pct(gp / revenue), note: 'I ponderuar sipas shitjeve', tone: 'text' as UiTone },
+      { label: 'Marzhi bruto mesatar', value: revenue ? pct(gp / revenue) : '–', note: 'I ponderuar sipas shitjeve', tone: 'text' as UiTone },
       { label: 'Fitimi bruto nga menuja · muaj', value: eurInt(gp), note: 'Nga ' + int(portions) + ' porcione', tone: 'text' as UiTone },
       { label: 'Pjata nën 66% marzh', value: String(rows.filter((i) => i.margin < 0.66).length), note: 'Kandidate për rritje çmimi ose recetë', tone: 'crit' as UiTone },
       { label: 'Prekur nga vaji i ullirit', value: String(this.menu.affected.length), note: '+15,0 % nga Premio më 12 tetor', tone: 'warn' as UiTone },
@@ -88,8 +90,9 @@ export default class MenusPage {
     const sold = rows.map((i) => i.soldPerMonth);
     const margins = rows.map((i) => i.margin);
     const [minS, maxS, minM, maxM] = [Math.min(...sold), Math.max(...sold), Math.min(...margins), Math.max(...margins)];
-    const px = (v: number) => 8 + ((v - minS) / (maxS - minS)) * 80;
-    const py = (v: number) => 10 + ((v - minM) / (maxM - minM)) * 78;
+    // `|| 1` keeps a menu of one dish (or identical values) on the plot instead of dividing by zero.
+    const px = (v: number) => 8 + ((v - minS) / (maxS - minS || 1)) * 80;
+    const py = (v: number) => 10 + ((v - minM) / (maxM - minM || 1)) * 78;
     const avg = this.menu.averages();
     return {
       vx: px(avg.sold),
@@ -104,10 +107,14 @@ export default class MenusPage {
     };
   });
 
-  protected readonly selected = computed<EngineeredItem>(() => this.menu.engineered().find((i) => i.id === this.selectedId()) ?? this.menu.engineered()[0]);
+  /** Null when the menu has no dishes. */
+  protected readonly selected = computed<EngineeredItem | null>(
+    () => this.menu.engineered().find((i) => i.id === this.selectedId()) ?? this.menu.engineered()[0] ?? null,
+  );
 
   protected readonly detail = computed(() => {
     const s = this.selected();
+    if (!s) return null;
     const lines = [
       ...s.recipe.map((l) => ({ name: l.name, cost: l.cost, oil: false })),
       ...(s.oilLitres ? [{ name: `Vaj ulliri (${Math.round(s.oilLitres * 1000)} ml)`, cost: s.oilLitres * OIL_PRICE_NEW, oil: true }] : []),
@@ -118,6 +125,7 @@ export default class MenusPage {
     const gp = (price - s.newCost) * s.soldPerMonth;
     const dGp = gp - s.grossProfitMonthly;
     return {
+      s,
       lines: lines.map((l) => ({ ...l, share: l.cost / maxLine })),
       price,
       min: Math.max(1, Math.floor(s.newCost * 2)),
@@ -147,8 +155,9 @@ export default class MenusPage {
   }
 
   protected apply() {
-    const s = this.selected();
-    const price = this.detail().price;
+    const d = this.detail();
+    if (!d) return;
+    const { s, price } = d;
     this.menu.applyPrice(s.id, price);
     this.trialPrice.set(null);
     this.toast.show(`${s.name}: çmimi u ndryshua në ${eur(price)}`);
@@ -167,15 +176,18 @@ export default class MenusPage {
   protected readonly ingredients = computed(() => {
     const q = this.query().trim().toLowerCase();
     const f = this.ingFilter();
-    return INGREDIENTS.map((g, j) => ({ g, j }))
+    return this.supplierService.ingredients.map((g, j) => ({ g, j }))
       .filter(({ g }) => (!q || g.name.toLowerCase().includes(q)) && (f === 'all' || (f === 'up' ? g.changePct > 0 : g.status === 'crit' || g.status === 'low')))
       .map(({ g, j }) => ({
         ...g,
-        supplier: SUPPLIERS.find((s) => s.id === g.supplierId)!.name,
+        supplier: this.supplierService.suppliers.find((s) => s.id === g.supplierId)!.name,
         change: signedPct(g.changePct),
         tone: changeTone(g.changePct),
         history: priceHistory(g.changePct, j, 1.3),
-        uses: g.usedIn.map((id) => ({ id, name: this.menu.item(id).shortName })),
+        uses: g.usedIn.flatMap((id) => {
+          const item = this.menu.item(id);
+          return item ? [{ id, name: item.shortName }] : [];
+        }),
         status: STOCK_STATUS[g.status],
       }));
   });

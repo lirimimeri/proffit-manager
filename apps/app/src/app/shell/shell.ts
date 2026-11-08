@@ -7,11 +7,10 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import type { Alert, Role } from '@pm/models';
 import { AlertCard, Logo, ToastService } from '@pm/ui';
-import { AlertsStore } from '../data/alerts.store';
-import { AuthStore } from '../data/auth.store';
-import { MenuStore } from '../data/menu.store';
-import { SessionStore } from '../data/session.store';
-import { TasksStore } from '../data/tasks.store';
+import { AlertsService } from '../data/alerts.service';
+import { AuthService } from '../core/auth.service';
+import { SessionService } from '../core/session.service';
+import { TasksService } from '../data/tasks.service';
 import { TODAY } from '../data/seed';
 
 interface NavItem {
@@ -32,11 +31,10 @@ interface NavItem {
   styleUrl: './shell.scss',
 })
 export class Shell {
-  protected readonly session = inject(SessionStore);
-  protected readonly tasks = inject(TasksStore);
-  protected readonly alerts = inject(AlertsStore);
-  private readonly menu = inject(MenuStore);
-  private readonly auth = inject(AuthStore);
+  protected readonly session = inject(SessionService);
+  protected readonly tasks = inject(TasksService);
+  protected readonly alerts = inject(AlertsService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
@@ -51,7 +49,7 @@ export class Shell {
     { path: '/sales', label: 'Shitjet ditore' },
     { path: '/deliveries', label: 'Dorëzimet & Blerjet' },
     { path: '/menus', label: 'Menutë & Përbërësit' },
-    { path: '/impact', label: 'Përfitueshmëria', badge: () => String(this.menu.affected.length) },
+    { path: '/impact', label: 'Përfitueshmëria', badge: () => String(this.alerts.priceImpactCount) },
     { path: '/suppliers', label: 'Furnitorët' },
     { path: '/expenses', label: 'Shpenzimet' },
     { path: '/reports', label: 'Raportet' },

@@ -1,14 +1,20 @@
 import { Injectable, computed, inject } from '@angular/core';
-import { Alert, eurSigned } from '@pm/models';
-import { MenuStore } from './menu.store';
-import { TasksStore } from './tasks.store';
-import { NOW_HHMM } from './seed';
+import { Alert, eurSigned, recipeCost } from '@pm/models';
+import { TasksService } from './tasks.service';
+import { MENU_ITEMS, NOW_HHMM, OIL_PRICE_NEW, OIL_PRICE_OLD } from './seed';
+
+// Mock until alerts move to the API, which will raise them server-side. The oil impact depends only on
+// recipe costs and sales, never on selling prices, so the fixture menu gives the same figures as the live one.
+const OIL_AFFECTED = MENU_ITEMS.filter((i) => i.oilLitres > 0);
+const OIL_MONTHLY_IMPACT = OIL_AFFECTED.reduce(
+  (a, i) => a - (recipeCost(i, OIL_PRICE_NEW) - recipeCost(i, OIL_PRICE_OLD)) * i.soldPerMonth,
+  0,
+);
 
 /** Only significant changes: price moves ≥ 10 %, stock below minimum, unfinished critical tasks. */
 @Injectable({ providedIn: 'root' })
-export class AlertsStore {
-  private readonly tasks = inject(TasksStore);
-  private readonly menu = inject(MenuStore);
+export class AlertsService {
+  private readonly tasks = inject(TasksService);
 
   readonly all = computed<Alert[]>(() => {
     const out: Alert[] = [];
@@ -19,8 +25,8 @@ export class AlertsStore {
         impact: 'Gatishmëria e kuzhinës', actionLabel: 'Hap listën', time: 'Sot ' + i.at, link: { path: '/tasks' },
       });
     }
-    const affected = this.menu.affected;
-    const monthly = affected.reduce((a, i) => a + i.monthlyImpact, 0);
+    const affected = OIL_AFFECTED;
+    const monthly = OIL_MONTHLY_IMPACT;
     out.push({
       severity: 'warn', category: 'Çmim furnitori', title: `Vaji i ullirit +15,0% · ${affected.length} artikuj të prekur`,
       body: 'Premio rriti çmimin e vajit të ullirit ekstra të virgjër nga 8,00 € në 9,20 €/L. Marzhi bruto bie në çdo pjatë që e përdor.',
@@ -49,6 +55,9 @@ export class AlertsStore {
     });
     return out;
   });
+
+  /** Menu items hit by the olive-oil price rise (the impact screen's nav badge). */
+  readonly priceImpactCount = OIL_AFFECTED.length;
 
   readonly critCount = computed(() => this.all().filter((a) => a.severity === 'crit').length);
 }

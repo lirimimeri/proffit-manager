@@ -82,12 +82,6 @@ export interface MenuItem {
   inPriceReview?: boolean;
 }
 
-/** Body of `PATCH /api/menu/items/:id`. */
-export interface MenuItemPatch {
-  price?: number;
-  inPriceReview?: boolean;
-}
-
 export type IngredientStatus = 'ok' | 'low' | 'crit' | 'exp';
 
 export interface Ingredient {
@@ -200,23 +194,3 @@ export interface SalesRow {
   menuItemId: string | null;
 }
 
-// ---- API session contract ----
-
-/** Response of `POST /api/auth/login` and `POST /api/auth/refresh`. The refresh token travels in an httpOnly cookie. */
-export interface AuthTokens {
-  accessToken: string;
-  /** Access token lifetime in seconds. */
-  expiresIn: number;
-}
-
-export interface LoginRequest {
-  email: string;
-  password: string;
-}
-
-/** Response of `GET /api/me`: who is signed in, in which organization, and which locations they may see. */
-export interface SessionInfo {
-  user: User;
-  organization: { id: string; name: string };
-  locations: { id: string; label: string }[];
-}

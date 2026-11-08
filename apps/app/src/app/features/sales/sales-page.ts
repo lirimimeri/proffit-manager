@@ -1,14 +1,15 @@
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, Injector, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { SalesRow, StockLevel, eurInt, parseSalesCsv, qty, stockLevel, stockUsage } from '@pm/models';
 import { ChipOption, EurIntPipe, FilterChips, Meter, PageHeader, Pill, StatTile, ToastService, UiTone } from '@pm/ui';
-import { MenuStore } from '../../data/menu.store';
-import { SalesStore } from '../../data/sales.store';
-import { SessionStore } from '../../data/session.store';
-import { StockRow, StockStore } from '../../data/stock.store';
-import { SALES_DATES, SALES_SAMPLE_CSV, SUPPLIERS } from '../../data/seed';
+import { MenuService } from '../menus/menu.service';
+import { SalesService } from '../../data/sales.service';
+import { SessionService } from '../../core/session.service';
+import { StockRow, StockService } from '../../data/stock.service';
+import { SALES_DATES, SALES_SAMPLE_CSV } from '../../data/seed';
 import { openOrderDialog } from '../suppliers/order-dialog';
+import { SuppliersService } from '../suppliers/suppliers.service';
 
 type Step = 'upload' | 'review' | 'done';
 
@@ -36,12 +37,14 @@ interface StockImpact {
   styleUrl: './sales-page.scss',
 })
 export default class SalesPage {
-  private readonly menu = inject(MenuStore);
-  private readonly stock = inject(StockStore);
-  private readonly session = inject(SessionStore);
-  protected readonly sales = inject(SalesStore);
+  private readonly menu = inject(MenuService);
+  private readonly supplierService = inject(SuppliersService);
+  private readonly stock = inject(StockService);
+  private readonly session = inject(SessionService);
+  protected readonly sales = inject(SalesService);
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(MatDialog);
+  private readonly injector = inject(Injector);
 
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('file');
 
@@ -64,6 +67,9 @@ export default class SalesPage {
   /** Stock before the confirmed import, kept to show what needs reordering. */
   private readonly before = signal<Record<string, number> | null>(null);
   private readonly done = signal<{ portions: number; revenue: number; ingredients: number } | null>(null);
+
+  /** With no dishes on the menu, no CSV row can match a recipe. */
+  protected readonly menuEmpty = this.menu.items.length === 0;
 
   protected readonly missing = computed(() =>
     this.sales.uploads().some((u) => u.date === '11 Tet') ? 'Të gjitha ditët e hapura janë ngarkuar.' : 'Mungon: e diel, 11 tetor. E hëna, 12 tetor ishte ditë pushimi.',
@@ -129,7 +135,7 @@ export default class SalesPage {
   protected readonly fileMeta = computed(() => `${this.date().label} · ${this.rows().length} rreshta · ${this.session.location().label}`);
 
   protected readonly reviewRows = computed(() =>
-    this.rows().map((r) => ({ ...r, match: r.menuItemId ? '✓ ' + this.menu.item(r.menuItemId).name : 'Pa recetë · nuk ndikon në stok' })),
+    this.rows().map((r) => ({ ...r, match: r.menuItemId ? '✓ ' + (this.menu.item(r.menuItemId)?.name ?? r.name) : 'Pa recetë · nuk ndikon në stok' })),
   );
 
   private impactOf(levels: Record<string, number>, used: Record<string, number>): StockImpact[] {
@@ -199,10 +205,11 @@ export default class SalesPage {
     if (!before) return [];
     return this.impactOf(before, this.used())
       .filter((g) => g.after < g.row.min * 1.4)
-      .map((g) => ({ ...g, supplier: SUPPLIERS.find((s) => s.id === g.row.supplierId)!.name }));
+      // Stock is still mock data, so an item's supplier may not be one of this organization's: no order button then.
+      .map((g) => ({ ...g, supplier: this.supplierService.supplier(g.row.supplierId)?.name ?? null }));
   });
 
   protected order(supplierId: string) {
-    openOrderDialog(this.dialog, { supplierId, note: 'Rimbushje pas shitjeve të ' + this.date().label });
+    openOrderDialog(this.dialog, this.injector, { supplierId, note: 'Rimbushje pas shitjeve të ' + this.date().label });
   }
 }

@@ -1,12 +1,12 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { EMPLOYER_CONTRIBUTION_RATE, Expense, ExpenseCategory, profitTarget } from '@pm/models';
-import { SessionStore } from './session.store';
+import { SessionService } from '../core/session.service';
 import { EXPENSES, FOOD_COST_SERIES, OPEN_DAYS, REVENUE_BY_DAY, STAFF } from './seed';
 
 /** Monthly fixed costs and the profit target they imply. */
 @Injectable({ providedIn: 'root' })
-export class ExpensesStore {
-  private readonly session = inject(SessionStore);
+export class ExpensesService {
+  private readonly session = inject(SessionService);
 
   readonly netGoal = signal(6000);
   readonly added = signal<Expense[]>([]);

@@ -1,5 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { MenuCategory, MenuItem, MenuItemPatch } from '@pm/models';
+import type { MenuItemPatch } from '@pm/contracts';
+import type { MenuCategory, MenuItem } from '@pm/models';
 import { and, asc, eq } from 'drizzle-orm';
 import { DB, type Db } from '../db/db';
 import { menuItems, recipeLines } from '../db/schema';

@@ -5,7 +5,7 @@ import { ApplicationConfig, DEFAULT_CURRENCY_CODE, LOCALE_ID, provideBrowserGlob
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { CURRENCY } from '@pm/models';
 import { appRoutes } from './app.routes';
-import { authInterceptor } from './data/auth.interceptor';
+import { authInterceptor } from './core/auth.interceptor';
 
 // Text and dates are Albanian. Numbers and money use the shared pipes from
 // @pm/ui, which follow NUMBER_LOCALE (German style: 12.345,50 €).

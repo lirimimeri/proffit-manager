@@ -5,9 +5,9 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { Router, RouterLink } from '@angular/router';
 import { Alert, eurInt, pct, pp } from '@pm/models';
 import { AlertCard, EurIntPipe, PageHeader, PctPipe, PpPipe, StatTile, ToastService, UiTone } from '@pm/ui';
-import { AlertsStore } from '../../data/alerts.store';
-import { MenuStore } from '../../data/menu.store';
-import { SessionStore } from '../../data/session.store';
+import { AlertsService } from '../../data/alerts.service';
+import { MenuService } from '../menus/menu.service';
+import { SessionService } from '../../core/session.service';
 import { FOOD_COST_SERIES, TODAY } from '../../data/seed';
 
 type Range = 7 | 30 | 90;
@@ -24,7 +24,7 @@ interface Kpi {
   delta: string;
   tone: UiTone;
   note: string;
-  spark: number[];
+  spark?: number[];
   tip: string;
 }
 
@@ -36,9 +36,9 @@ interface Kpi {
   styleUrl: './overview-page.scss',
 })
 export default class OverviewPage {
-  protected readonly session = inject(SessionStore);
-  protected readonly alerts = inject(AlertsStore);
-  protected readonly menu = inject(MenuStore);
+  protected readonly session = inject(SessionService);
+  protected readonly alerts = inject(AlertsService);
+  protected readonly menu = inject(MenuService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
@@ -58,8 +58,8 @@ export default class OverviewPage {
     const loc = this.session.location();
     const items = this.menu.items;
     const affected = this.menu.affected;
-    const avgNew = items.reduce((a, i) => a + i.newMargin, 0) / items.length;
-    const avgOld = items.reduce((a, i) => a + i.oldMargin, 0) / items.length;
+    const avgNew = items.length ? items.reduce((a, i) => a + i.newMargin, 0) / items.length : null;
+    const avgOld = items.length ? items.reduce((a, i) => a + i.oldMargin, 0) / items.length : null;
     const fc = this.foodCost();
     const step = Math.max(1, Math.floor(fc.length / 12));
     return [
@@ -67,8 +67,9 @@ export default class OverviewPage {
         spark: [17.1, 17.4, 17.2, 17.9, 18.0, 17.8, 18.4], tip: 'Stoku në dispozicion me koston mesatare të ponderuar të blerjes' },
       { label: 'Kosto e ushqimit', value: pct(FOOD_COST_SERIES[89] / 100), delta: r.foodCost, tone: 'warn', note: r.cmp + ' · objektivi 30%',
         spark: [...fc.filter((_, i) => i % step === 0), FOOD_COST_SERIES[89]], tip: 'Kosto e përbërësve ÷ të ardhurat e menusë, sipas recetave' },
-      { label: 'Marzhi bruto mesatar', value: pct(avgNew), delta: pp(avgNew - avgOld), tone: 'crit', note: 'Që nga ndryshimi i çmimit më 12 tetor',
-        spark: [70.9, 71.0, 70.8, 71.1, 70.9, 71.0, avgNew * 100], tip: '(Çmimi − kostoja e përbërësve) ÷ çmimi, mesatarja e menusë. Pa punën dhe shpenzimet e përgjithshme.' },
+      { label: 'Marzhi bruto mesatar', value: avgNew === null ? '–' : pct(avgNew), delta: avgNew === null || avgOld === null ? 'Menuja pa pjata' : pp(avgNew - avgOld),
+        tone: avgNew === null ? 'neutral' : 'crit', note: 'Që nga ndryshimi i çmimit më 12 tetor',
+        spark: avgNew === null ? undefined : [70.9, 71.0, 70.8, 71.1, 70.9, 71.0, avgNew * 100], tip: '(Çmimi − kostoja e përbërësve) ÷ çmimi, mesatarja e menusë. Pa punën dhe shpenzimet e përgjithshme.' },
       { label: 'Ndryshimi i kostos së përbërësve', value: r.ingredients, delta: 'Shportë me 42 përbërës', tone: 'warn', note: r.cmp,
         spark: [100, 100.4, 100.6, 101.1, 101.3, 101.6, 102.4], tip: 'Ndryshimi i ponderuar i çmimeve të fundit të blerjes' },
       { label: 'Përbërës me stok të ulët', value: String(loc.lowStockCount), delta: '1 kritik', tone: 'crit', note: 'Nën pragun minimal',
@@ -101,7 +102,7 @@ export default class OverviewPage {
       .map((i) => ({ name: i.name, value: (i.price - i.newCost) * i.soldPerMonth }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 6);
-    return rows.map((r) => ({ ...r, width: (r.value / rows[0].value) * 100 }));
+    return rows.map((r) => ({ ...r, width: (r.value / (rows[0].value || 1)) * 100 }));
   });
 
   protected readonly priceChanges = [

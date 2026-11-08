@@ -1,8 +1,8 @@
 import { Injectable, inject, signal } from '@angular/core';
-import type { PoLine, PurchaseOrder, SupplierDelivery } from '@pm/models';
+import type { PoLine, PurchaseOrder, Supplier, SupplierDelivery } from '@pm/models';
 import { qty as fmtQty } from '@pm/models';
-import { StockStore } from './stock.store';
-import { PURCHASE_ORDERS, STOCK, SUPPLIERS, stockKeyFor } from './seed';
+import { StockService } from './stock.service';
+import { PURCHASE_ORDERS, STOCK, stockKeyFor } from './seed';
 
 export interface ReceivedLine {
   receivedQty: number;
@@ -18,17 +18,17 @@ export const orderTotal = (p: PurchaseOrder) =>
 
 /** Purchase orders: creating them, and receiving goods against them. */
 @Injectable({ providedIn: 'root' })
-export class PurchasingStore {
-  private readonly stock = inject(StockStore);
+export class PurchasingService {
+  private readonly stock = inject(StockService);
 
   readonly orders = signal<PurchaseOrder[]>(PURCHASE_ORDERS);
   /** Orders placed this session, shown under each supplier's recent deliveries. */
   readonly sentBySupplier = signal<Record<string, SupplierDelivery[]>>({});
   private seq = 0;
 
-  deliveriesOf(supplierId: string): SupplierDelivery[] {
-    const supplier = SUPPLIERS.find((s) => s.id === supplierId);
-    return [...(this.sentBySupplier()[supplierId] ?? []), ...(supplier?.deliveries ?? [])];
+  /** Orders placed this session first, then the supplier's recent deliveries. */
+  deliveriesOf(supplier: Supplier): SupplierDelivery[] {
+    return [...(this.sentBySupplier()[supplier.id] ?? []), ...supplier.deliveries];
   }
 
   create(supplierId: string, dateId: string, lines: PoLine[], note: string): { ref: string; total: number } {

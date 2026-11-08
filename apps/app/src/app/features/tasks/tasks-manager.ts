@@ -2,8 +2,8 @@ import { Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { Meter, PageHeader, Pill, ToastService, UiTone } from '@pm/ui';
-import { SessionStore } from '../../data/session.store';
-import { TasksStore } from '../../data/tasks.store';
+import { SessionService } from '../../core/session.service';
+import { TasksService } from '../../data/tasks.service';
 import { CHECKLIST_HISTORY, PRIORITY_LABEL } from '../../data/seed';
 import { taskOrder } from './task-status';
 
@@ -14,8 +14,8 @@ import { taskOrder } from './task-status';
   styleUrl: './tasks-manager.scss',
 })
 export class TasksManager {
-  protected readonly store = inject(TasksStore);
-  protected readonly session = inject(SessionStore);
+  protected readonly store = inject(TasksService);
+  protected readonly session = inject(SessionService);
   private readonly toast = inject(ToastService);
   protected readonly priorityLabel = PRIORITY_LABEL;
 
