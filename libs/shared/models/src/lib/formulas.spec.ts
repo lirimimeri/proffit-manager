@@ -1,5 +1,7 @@
 import {
   grossMargin,
+  isOpenOrder,
+  orderTotal,
   matchMenuItem,
   menuClass,
   parseSalesCsv,
@@ -11,7 +13,7 @@ import {
   stockUsage,
   weightedAverageCost,
 } from './formulas';
-import { eur, eurInt, eurSigned, pct, pp, signedPct } from './format';
+import { eur, eurInt, eurSigned, pct, pp, shortDate, signedPct } from './format';
 
 const salad = {
   id: 'salad',
@@ -133,5 +135,26 @@ describe('formatting', () => {
     expect(pp(-0.0063)).toBe('-0,6 pp');
     expect(signedPct(15)).toBe('+15,0 %');
     expect(signedPct(0)).toBe('0,0 %');
+  });
+
+  it('labels order dates with the Albanian short month', () => {
+    expect(shortDate(new Date(2026, 9, 13))).toBe('13 Tet');
+    expect(shortDate(new Date(2026, 10, 8))).toBe('8 Nën');
+  });
+});
+
+describe('purchase orders', () => {
+  const lines = [
+    { name: 'Vaj', unit: 'L', orderedQty: 40, unitPrice: 8 },
+    { name: 'Oriz', unit: 'kg', orderedQty: 10, unitPrice: 2.4 },
+  ];
+
+  it('totals ordered values while open, and received quantities at invoice prices once received', () => {
+    expect(orderTotal({ lines })).toBeCloseTo(344);
+    expect(orderTotal({ lines: [{ ...lines[0], receivedQty: 38, invoicePrice: 9.2 }, { ...lines[1], receivedQty: 0, invoicePrice: 2.4 }] })).toBeCloseTo(349.6);
+  });
+
+  it('treats sent and expected-today orders as open', () => {
+    expect([isOpenOrder({ status: 'sent' }), isOpenOrder({ status: 'today' }), isOpenOrder({ status: 'ok' }), isOpenOrder({ status: 'short' })]).toEqual([true, true, false, false]);
   });
 });

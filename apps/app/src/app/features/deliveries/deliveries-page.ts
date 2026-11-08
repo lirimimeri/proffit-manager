@@ -1,9 +1,12 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { PoStatus, PurchaseOrder, Supplier, eur, eurInt, initials, parseDecimal, qty } from '@pm/models';
+import type { ReceivePurchaseOrderLine as ReceivedLine } from '@pm/contracts';
+import { PoStatus, PurchaseOrder, Supplier, eur, eurInt, initials, isOpenOrder, orderTotal, parseDecimal, qty } from '@pm/models';
 import { AVATAR_TINTS, Avatar, ChipOption, EurIntPipe, EurPipe, FilterChips, Meter, PageHeader, Pill, QtyPipe, QtyStepper, StatTile, ToastService, UiTone } from '@pm/ui';
-import { PurchasingService, ReceivedLine, isOpenOrder, orderTotal } from '../../data/purchasing.service';
+import { StockService } from '../../data/stock.service';
+import { stockKeyFor } from '../../data/seed';
+import { PurchasingService } from './purchasing.service';
 import { SessionService } from '../../core/session.service';
 import { SuppliersService } from '../suppliers/suppliers.service';
 
@@ -47,6 +50,7 @@ export default class DeliveriesPage {
   protected readonly purchasing = inject(PurchasingService);
   private readonly supplierService = inject(SuppliersService);
   private readonly session = inject(SessionService);
+  private readonly stock = inject(StockService);
   private readonly toast = inject(ToastService);
   private readonly photoInput = viewChild<ElementRef<HTMLInputElement>>('photo');
 
@@ -226,9 +230,18 @@ export default class DeliveriesPage {
   protected confirm() {
     const rc = this.receiving();
     if (!rc) return;
-    this.purchasing.receive(rc.ref, rc.lines, this.session.user().name, rc.photo);
-    this.receiving.set(null);
-    this.toast.show(rc.ref + ' u konfirmua · stoku u përditësua');
+    this.purchasing.receive(rc.ref, { lines: rc.lines, ...(rc.photo && { invoicePhoto: rc.photo }) }).subscribe({
+      next: (order) => {
+        // Stock is still mock (root); it gets the good units from here until the stock slice.
+        for (const l of order.lines) {
+          const key = stockKeyFor(l.name);
+          if (key && l.receivedQty) this.stock.add(key, l.receivedQty);
+        }
+        this.receiving.set(null);
+        this.toast.show(rc.ref + ' u konfirmua · stoku u përditësua');
+      },
+      error: () => this.toast.show(rc.ref + ' nuk u konfirmua. Provo përsëri.'),
+    });
   }
 
   protected price(v: number) {

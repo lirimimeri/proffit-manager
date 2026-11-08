@@ -82,3 +82,10 @@ export function initials(name: string): string {
     .slice(0, 2)
     .toUpperCase();
 }
+
+const SHORT_MONTHS = ['Jan', 'Shk', 'Mar', 'Pri', 'Maj', 'Qer', 'Kor', 'Gus', 'Sht', 'Tet', 'Nën', 'Dhj'];
+
+/** Short day label used on orders and deliveries: 13 Tet */
+export function shortDate(d: Date): string {
+  return d.getDate() + ' ' + SHORT_MONTHS[d.getMonth()];
+}

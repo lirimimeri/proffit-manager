@@ -1,4 +1,4 @@
-import type { MenuItem, SalesRow, StockLevel } from './entities';
+import type { MenuItem, PurchaseOrder, SalesRow, StockLevel } from './entities';
 
 // Business rules for gross profit, menu engineering, stock and targets.
 // "Gross" always means after ingredient cost only: labour, rent and
@@ -154,4 +154,14 @@ export function stockUsage(rows: SalesRow[], items: Pick<MenuItem, 'id' | 'stock
     }
   }
   return used;
+}
+
+/** An order still waiting for its delivery. */
+export function isOpenOrder(p: Pick<PurchaseOrder, 'status'>): boolean {
+  return p.status === 'sent' || p.status === 'today';
+}
+
+/** What the supplier billed: received quantities at invoice prices (ordered values while still open). */
+export function orderTotal(p: Pick<PurchaseOrder, 'lines'>): number {
+  return p.lines.reduce((a, l) => a + (l.receivedQty ?? l.orderedQty) * (l.invoicePrice ?? l.unitPrice), 0);
 }

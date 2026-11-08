@@ -35,6 +35,11 @@ export class SuppliersService implements Loadable {
     return this.suppliers.find((s) => s.id === id);
   }
 
+  /** Refetches suppliers after a change elsewhere (an order placed or received); the current list stays readable meanwhile. */
+  reload() {
+    this.supplierList.reload();
+  }
+
   loaded(): Observable<void> {
     return forkJoin([
       whenLoaded(this.supplierList, this.supplierStatus$),

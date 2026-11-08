@@ -4,7 +4,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { RouterLink } from '@angular/router';
 import { eurInt, initials, signedPct } from '@pm/models';
 import { Avatar, ChipOption, EurPipe, FilterChips, PageHeader, Pill, Sparkline, StatTile, ToastService, UiTone } from '@pm/ui';
-import { PurchasingService } from '../../data/purchasing.service';
 import { SessionService } from '../../core/session.service';
 import { changeTone, priceHistory } from '../shared/price-trend';
 import { openOrderDialog } from './order-dialog';
@@ -28,7 +27,6 @@ const DELIVERY_STATUS: Record<SupplierDeliveryStatus, [string, UiTone]> = {
 })
 export default class SuppliersPage {
   private readonly session = inject(SessionService);
-  private readonly purchasing = inject(PurchasingService);
   private readonly supplierService = inject(SuppliersService);
   private readonly dialog = inject(MatDialog);
   private readonly injector = inject(Injector);
@@ -97,7 +95,7 @@ export default class SuppliersPage {
         ['Shpenzimi 30 ditë', eurInt(s.spend30d)], ['Në kohë', s.onTimePct + '%'], ['Ndryshimi mesatar', signedPct(Math.round(avg * 10) / 10)],
       ],
       items: s.items.map((it, j) => ({ ...it, change: signedPct(it.changePct), tone: changeTone(it.changePct), history: priceHistory(it.changePct, j) })),
-      deliveries: this.purchasing.deliveriesOf(s).map((d) => ({ ...d, label: DELIVERY_STATUS[d.status][0], tone: DELIVERY_STATUS[d.status][1] })),
+      deliveries: s.deliveries.map((d) => ({ ...d, label: DELIVERY_STATUS[d.status][0], tone: DELIVERY_STATUS[d.status][1] })),
     };
   });
 

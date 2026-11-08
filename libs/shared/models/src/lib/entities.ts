@@ -112,8 +112,11 @@ export interface PoLine {
   unit: string;
   orderedQty: number;
   unitPrice: number;
+  /** Good units received; 0 for a line marked damaged. */
   receivedQty?: number;
   invoicePrice?: number;
+  /** Set when the line arrived damaged. */
+  damaged?: true;
 }
 
 export interface PurchaseOrder {

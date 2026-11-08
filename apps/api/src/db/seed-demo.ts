@@ -2,12 +2,13 @@ import {
   INGREDIENTS,
   LOCATIONS,
   MENU_ITEMS,
+  PURCHASE_ORDERS,
   RESTAURANT,
   SUPPLIERS,
   USERS,
 } from '@pm/fixtures';
 import type { Role } from '@pm/models';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { addMember, createOrganization } from '../accounts/accounts';
 import type { Db } from './db';
 import {
@@ -16,6 +17,9 @@ import {
   orgProducts,
   orgSuppliers,
   organizations,
+  purchaseOrderCounters,
+  purchaseOrderLines,
+  purchaseOrders,
   recipeLines,
   supplierDeliveries,
   supplierProducts,
@@ -93,6 +97,7 @@ export async function seedDemo(db: Db, password: string): Promise<string> {
   );
 
   await seedSuppliers(db, orgId);
+  await seedPurchaseOrders(db, orgId);
 
   return orgId;
 }
@@ -241,6 +246,71 @@ export async function seedSuppliers(db: Db, orgId: string): Promise<void> {
       })),
     ),
   );
+}
+
+/** The prototype's next order number. */
+const DEMO_NEXT_ORDER_NUMBER = 1042;
+
+/**
+ * Loads the demo purchase orders (newest first, as listed) and links each supplier delivery that shares
+ * an order's ref to that order. Lines point at the supplier's product when the catalogue has it.
+ */
+export async function seedPurchaseOrders(db: Db, orgId: string): Promise<void> {
+  const supplierRows = await db
+    .select({ id: suppliers.id, slug: suppliers.slug })
+    .from(suppliers)
+    .where(inArray(suppliers.slug, [...new Set(PURCHASE_ORDERS.map((p) => p.supplierId))]));
+  const supplierIds = new Map(supplierRows.map((r) => [r.slug, r.id]));
+  const productRows = await db
+    .select({ id: supplierProducts.id, supplierId: supplierProducts.supplierId, name: supplierProducts.name })
+    .from(supplierProducts)
+    .where(inArray(supplierProducts.supplierId, supplierRows.map((r) => r.id)));
+  const productIds = new Map(productRows.map((r) => [`${r.supplierId}|${r.name}`, r.id]));
+
+  const base = Date.now();
+  const orders = await db
+    .insert(purchaseOrders)
+    .values(
+      PURCHASE_ORDERS.map((p, i) => ({
+        orgId,
+        supplierId: must(supplierIds.get(p.supplierId), p.supplierId),
+        ref: p.ref,
+        date: p.date,
+        status: p.status,
+        note: p.note ?? null,
+        // Listed newest first, so earlier fixtures are newer.
+        createdAt: new Date(base - i * 1000),
+      })),
+    )
+    .returning({ id: purchaseOrders.id, ref: purchaseOrders.ref, supplierId: purchaseOrders.supplierId });
+  const orderOf = new Map(orders.map((o) => [o.ref, o]));
+
+  await db.insert(purchaseOrderLines).values(
+    PURCHASE_ORDERS.flatMap((p) => {
+      const o = must(orderOf.get(p.ref), p.ref);
+      return p.lines.map((l, position) => ({
+        orderId: o.id,
+        position,
+        orgId,
+        supplierId: o.supplierId,
+        productId: productIds.get(`${o.supplierId}|${l.name}`) ?? null,
+        name: l.name,
+        unit: l.unit,
+        orderedQty: l.orderedQty,
+        unitPrice: l.unitPrice,
+        receivedQty: l.receivedQty ?? null,
+        invoicePrice: l.invoicePrice ?? null,
+      }));
+    }),
+  );
+
+  for (const o of orders)
+    await db
+      .update(supplierDeliveries)
+      .set({ purchaseOrderId: o.id })
+      .where(and(eq(supplierDeliveries.orgId, orgId), eq(supplierDeliveries.ref, o.ref)));
+
+  await db.insert(purchaseOrderCounters).values({ orgId, next: DEMO_NEXT_ORDER_NUMBER });
 }
 
 function must<T>(value: T | undefined, what: string): T {

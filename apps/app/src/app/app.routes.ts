@@ -4,6 +4,7 @@ import { map } from 'rxjs';
 import { AuthService } from './core/auth.service';
 import { withData } from './core/route-data';
 import { SessionService } from './core/session.service';
+import { PurchasingService } from './features/deliveries/purchasing.service';
 import { MenuService } from './features/menus/menu.service';
 import { SuppliersService } from './features/suppliers/suppliers.service';
 import { Shell } from './shell/shell';
@@ -52,11 +53,11 @@ export const appRoutes: Route[] = [
         children: [
           { path: 'overview', title: 'Përmbledhje · proffitmanager', ...withData(MenuService), loadComponent: () => import('./features/overview/overview-page') },
           { path: 'impact', title: 'Përfitueshmëria · proffitmanager', ...withData(MenuService), loadComponent: () => import('./features/impact/impact-page') },
-          { path: 'suppliers', title: 'Furnitorët · proffitmanager', ...withData(SuppliersService), loadComponent: () => import('./features/suppliers/suppliers-page') },
+          { path: 'suppliers', title: 'Furnitorët · proffitmanager', ...withData(SuppliersService, PurchasingService), loadComponent: () => import('./features/suppliers/suppliers-page') },
           { path: 'expenses', title: 'Shpenzimet · proffitmanager', loadComponent: () => import('./features/expenses/expenses-page') },
           { path: 'menus', title: 'Menutë & Përbërësit · proffitmanager', ...withData(MenuService, SuppliersService), loadComponent: () => import('./features/menus/menus-page') },
-          { path: 'sales', title: 'Shitjet ditore · proffitmanager', ...withData(MenuService, SuppliersService), loadComponent: () => import('./features/sales/sales-page') },
-          { path: 'deliveries', title: 'Dorëzimet & Blerjet · proffitmanager', ...withData(SuppliersService), loadComponent: () => import('./features/deliveries/deliveries-page') },
+          { path: 'sales', title: 'Shitjet ditore · proffitmanager', ...withData(MenuService, SuppliersService, PurchasingService), loadComponent: () => import('./features/sales/sales-page') },
+          { path: 'deliveries', title: 'Dorëzimet & Blerjet · proffitmanager', ...withData(SuppliersService, PurchasingService), loadComponent: () => import('./features/deliveries/deliveries-page') },
           { path: 'reports', title: 'Raportet · proffitmanager', data: placeholder('Raportet'), loadComponent: () => import('./features/placeholder/placeholder-page') },
           { path: 'settings', title: 'Cilësimet · proffitmanager', data: placeholder('Cilësimet'), loadComponent: () => import('./features/placeholder/placeholder-page') },
         ],

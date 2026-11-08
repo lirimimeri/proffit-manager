@@ -15,6 +15,13 @@
       "when": 1794170381305,
       "tag": "0001_suppliers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794176610769,
+      "tag": "0002_purchase-orders",
+      "breakpoints": true
     }
   ]
 }

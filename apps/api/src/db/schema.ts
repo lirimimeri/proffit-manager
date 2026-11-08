@@ -31,6 +31,7 @@ export const deliveryStatusEnum = pgEnum('delivery_status', [
   'pending',
   'sent',
 ]);
+export const poStatusEnum = pgEnum('po_status', ['sent', 'today', 'ok', 'short']);
 
 const createdAt = () =>
   timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -273,13 +274,144 @@ export const orgProducts = pgTable(
   ],
 );
 
-/** Recent deliveries from a supplier to an organization. */
+// ---- Purchasing ----
+
+/** A purchase order from an organization to one of its suppliers, and later the goods received against it. */
+export const purchaseOrders = pgTable(
+  'purchase_order',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull(),
+    supplierId: uuid('supplier_id').notNull(),
+    /** Per organization, e.g. "P-1042" (see `purchase_order_counter`). */
+    ref: text('ref').notNull(),
+    /** Display label for now: the expected delivery day while open, the day received afterwards. */
+    date: text('date').notNull(),
+    status: poStatusEnum('status').notNull(),
+    note: text('note'),
+    createdBy: uuid('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    receivedBy: uuid('received_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    receivedAt: timestamp('received_at', { withTimezone: true }),
+    /** File name of the invoice photo; the file itself waits for file storage. */
+    invoicePhoto: text('invoice_photo'),
+    /** Orders list newest first. */
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique().on(t.orgId, t.ref),
+    foreignKey({
+      columns: [t.orgId, t.supplierId],
+      foreignColumns: [orgSuppliers.orgId, orgSuppliers.supplierId],
+    }).onDelete('cascade'),
+    index('purchase_order_supplier_idx').on(t.supplierId),
+  ],
+);
+
+export const purchaseOrderLines = pgTable(
+  'purchase_order_line',
+  {
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    orgId: uuid('org_id').notNull(),
+    supplierId: uuid('supplier_id').notNull(),
+    /** The supplier's catalogue product, when the line matches one. Name and unit are kept as ordered. */
+    productId: uuid('product_id').references(() => supplierProducts.id, {
+      onDelete: 'set null',
+    }),
+    name: text('name').notNull(),
+    unit: text('unit').notNull(),
+    orderedQty: numeric('ordered_qty', {
+      precision: 12,
+      scale: 3,
+      mode: 'number',
+    }).notNull(),
+    /** The organization's price when ordering. */
+    unitPrice: numeric('unit_price', {
+      precision: 10,
+      scale: 4,
+      mode: 'number',
+    }).notNull(),
+    /** Units delivered, damaged ones included (see `damaged`). */
+    receivedQty: numeric('received_qty', {
+      precision: 12,
+      scale: 3,
+      mode: 'number',
+    }),
+    invoicePrice: numeric('invoice_price', {
+      precision: 10,
+      scale: 4,
+      mode: 'number',
+    }),
+    damaged: boolean('damaged').notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.orderId, t.position] }),
+    index('purchase_order_line_org_idx').on(t.orgId),
+  ],
+);
+
+/** The next purchase-order number per organization, taken atomically. */
+export const purchaseOrderCounters = pgTable('purchase_order_counter', {
+  orgId: uuid('org_id')
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  next: integer('next').notNull(),
+});
+
+/** Invoice prices that differed from the price paid so far; the start of each product's price history. */
+export const productPriceChanges = pgTable(
+  'product_price_change',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orgId: uuid('org_id').notNull(),
+    supplierId: uuid('supplier_id').notNull(),
+    productId: uuid('product_id')
+      .notNull()
+      .references(() => supplierProducts.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id').references(() => purchaseOrders.id, {
+      onDelete: 'set null',
+    }),
+    oldPrice: numeric('old_price', {
+      precision: 10,
+      scale: 4,
+      mode: 'number',
+    }).notNull(),
+    newPrice: numeric('new_price', {
+      precision: 10,
+      scale: 4,
+      mode: 'number',
+    }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.orgId, t.productId],
+      foreignColumns: [orgProducts.orgId, orgProducts.productId],
+    }).onDelete('cascade'),
+    index('product_price_change_supplier_idx').on(t.supplierId),
+  ],
+);
+
+/**
+ * A supplier's recent deliveries to an organization, as listed on the supplier. Orders placed in the app
+ * add a row when sent and update it when received (`purchase_order_id`); older rows are imported history.
+ */
 export const supplierDeliveries = pgTable(
   'supplier_delivery',
   {
     orgId: uuid('org_id').notNull(),
     supplierId: uuid('supplier_id').notNull(),
     ref: text('ref').notNull(),
+    purchaseOrderId: uuid('purchase_order_id').references(
+      () => purchaseOrders.id,
+      { onDelete: 'set null' },
+    ),
     /** Display label for now, e.g. "12 Tet". */
     date: text('date').notNull(),
     amount: numeric('amount', {

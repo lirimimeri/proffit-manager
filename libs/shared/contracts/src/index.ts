@@ -3,3 +3,4 @@
 // so class-validator never reaches the browser bundle (enforced by apps/app lint).
 export * from './lib/auth';
 export * from './lib/menu';
+export * from './lib/purchasing';

@@ -3,9 +3,9 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { eur, initials, signedPct } from '@pm/models';
-import { Avatar, FilterChips, Pill, QtyStepper } from '@pm/ui';
-import { PurchasingService } from '../../data/purchasing.service';
+import { eur, initials, orderTotal, signedPct } from '@pm/models';
+import { Avatar, FilterChips, Pill, QtyStepper, ToastService } from '@pm/ui';
+import { PurchasingService } from '../deliveries/purchasing.service';
 import { SessionService } from '../../core/session.service';
 import { ORDER_DATES } from '../../data/seed';
 import { SuppliersService } from './suppliers.service';
@@ -17,7 +17,7 @@ export interface OrderDialogData {
 
 /**
  * Opens the order form with suggested quantities for the supplier's items. `injector` is the opening screen's,
- * so the dialog sees the `SuppliersService` that route provides.
+ * so the dialog sees the `SuppliersService` and `PurchasingService` that route provides.
  */
 export function openOrderDialog(dialog: MatDialog, injector: Injector, data: OrderDialogData) {
   return dialog.open(OrderDialog, { data, injector, width: '720px', maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 32px)', autoFocus: false });
@@ -33,6 +33,7 @@ export class OrderDialog {
   private readonly data = inject<OrderDialogData>(MAT_DIALOG_DATA);
   private readonly purchasing = inject(PurchasingService);
   private readonly supplierService = inject(SuppliersService);
+  private readonly toast = inject(ToastService);
   protected readonly session = inject(SessionService);
 
   protected readonly supplierIndex = this.supplierService.suppliers.findIndex((s) => s.id === this.data.supplierId);
@@ -65,8 +66,12 @@ export class OrderDialog {
     if (!this.total()) return;
     const lines = this.lines()
       .filter((l) => l.qty)
-      .map((l) => ({ name: l.name, unit: l.unit, orderedQty: l.qty, unitPrice: l.unitPrice }));
-    const { ref, total } = this.purchasing.create(this.supplier.id, this.date(), lines, this.note());
-    this.done.set({ ref, total: eur(total), count: this.count(), date: ORDER_DATES.find((d) => d.id === this.date())!.long });
+      .map((l) => ({ name: l.name, orderedQty: l.qty }));
+    const count = this.count();
+    const date = ORDER_DATES.find((d) => d.id === this.date())!;
+    this.purchasing.create({ supplierId: this.supplier.id, date: date.id + ' Tet', note: this.note(), lines }).subscribe({
+      next: (o) => this.done.set({ ref: o.ref, total: eur(orderTotal(o)), count, date: date.long }),
+      error: () => this.toast.show('Porosia nuk u dërgua. Provo përsëri.'),
+    });
   }
 }
