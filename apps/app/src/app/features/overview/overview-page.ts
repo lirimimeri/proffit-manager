@@ -5,8 +5,8 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { Router, RouterLink } from '@angular/router';
 import { Alert, eurInt, pct, pp } from '@pm/models';
 import { AlertCard, EurIntPipe, PageHeader, PctPipe, PpPipe, StatTile, ToastService, UiTone } from '@pm/ui';
-import { AlertsService } from '../../data/alerts.service';
 import { MenuService } from '../menus/menu.service';
+import { AlertsService } from './alerts.service';
 import { SessionService } from '../../core/session.service';
 import { FOOD_COST_SERIES, TODAY } from '../../data/seed';
 
@@ -47,8 +47,14 @@ export default class OverviewPage {
 
   protected readonly attention = computed(() => this.alerts.all().slice(0, 4));
   protected readonly attentionSummary = computed(() => {
+    const all = this.alerts.all();
+    if (!all.length) return 'Lëvizje çmimi 10% ose më shumë shfaqen këtu';
     const crit = this.alerts.critCount();
-    return `${crit} kritike · ${this.alerts.all().length - crit} paralajmërime · renditur sipas ndikimit sot`;
+    const warn = all.filter((a) => a.severity === 'warn').length;
+    const info = all.length - crit - warn;
+    return [crit && `${crit} kritike`, warn && `${warn} ${warn === 1 ? 'paralajmërim' : 'paralajmërime'}`, info && `${info} info`, 'renditur sipas ndikimit']
+      .filter(Boolean)
+      .join(' · ');
   });
 
   private readonly foodCost = computed(() => FOOD_COST_SERIES.slice(90 - this.range()));

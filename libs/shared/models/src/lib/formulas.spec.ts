@@ -1,6 +1,8 @@
 import {
   grossMargin,
   isOpenOrder,
+  isPriceAlert,
+  priceChangePct,
   orderTotal,
   matchMenuItem,
   menuClass,
@@ -13,7 +15,7 @@ import {
   stockUsage,
   weightedAverageCost,
 } from './formulas';
-import { eur, eurInt, eurSigned, pct, pp, shortDate, signedPct } from './format';
+import { alertTime, eur, eurInt, eurSigned, pct, pp, shortDate, signedPct } from './format';
 
 const salad = {
   id: 'salad',
@@ -156,5 +158,28 @@ describe('purchase orders', () => {
 
   it('treats sent and expected-today orders as open', () => {
     expect([isOpenOrder({ status: 'sent' }), isOpenOrder({ status: 'today' }), isOpenOrder({ status: 'ok' }), isOpenOrder({ status: 'short' })]).toEqual([true, true, false, false]);
+  });
+});
+
+describe('price changes', () => {
+  it('measures a move in percent', () => {
+    expect(priceChangePct(8, 9.2)).toBeCloseTo(15);
+    expect(priceChangePct(2.4, 2.2)).toBeCloseTo(-8.333, 2);
+    expect(priceChangePct(0, 5)).toBe(0);
+  });
+
+  it('alerts at 10 % or more, either way', () => {
+    expect(isPriceAlert(15)).toBe(true);
+    expect(isPriceAlert(priceChangePct(10, 11))).toBe(true);
+    expect(isPriceAlert(-10)).toBe(true);
+    expect(isPriceAlert(9.9)).toBe(false);
+    expect(isPriceAlert(-8.3)).toBe(false);
+  });
+
+  it('labels when an alert was raised', () => {
+    const now = new Date(2026, 9, 13, 8, 12);
+    expect(alertTime(new Date(2026, 9, 13, 6, 5), now)).toBe('Sot 06:05');
+    expect(alertTime(new Date(2026, 9, 12, 16, 40), now)).toBe('Dje 16:40');
+    expect(alertTime(new Date(2026, 9, 6, 9, 0), now)).toBe('6 Tet 09:00');
   });
 });

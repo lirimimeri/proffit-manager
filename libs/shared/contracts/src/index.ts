@@ -5,3 +5,4 @@ export * from './lib/admin';
 export * from './lib/auth';
 export * from './lib/menu';
 export * from './lib/purchasing';
+export * from './lib/alerts';

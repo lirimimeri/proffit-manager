@@ -7,7 +7,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import type { Alert, Role } from '@pm/models';
 import { AlertCard, Logo, ToastService } from '@pm/ui';
-import { AlertsService } from '../data/alerts.service';
+import { AlertsService } from '../features/overview/alerts.service';
 import { AuthService } from '../core/auth.service';
 import { SessionService } from '../core/session.service';
 import { TasksService } from '../data/tasks.service';
@@ -49,7 +49,7 @@ export class Shell {
     { path: '/sales', label: 'Shitjet ditore' },
     { path: '/deliveries', label: 'Dorëzimet & Blerjet' },
     { path: '/menus', label: 'Menutë & Përbërësit' },
-    { path: '/impact', label: 'Përfitueshmëria', badge: () => String(this.alerts.priceImpactCount) },
+    { path: '/impact', label: 'Përfitueshmëria', badge: () => (this.alerts.priceImpactCount() ? String(this.alerts.priceImpactCount()) : '') },
     { path: '/suppliers', label: 'Furnitorët' },
     { path: '/expenses', label: 'Shpenzimet' },
     { path: '/reports', label: 'Raportet' },

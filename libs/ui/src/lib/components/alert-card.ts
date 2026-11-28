@@ -1,5 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
-import type { Alert, Severity } from '@pm/models';
+import { type Alert, type Severity, alertTime } from '@pm/models';
 
 const SEVERITY: Record<Severity, [label: string, dot: string, ink: string]> = {
   crit: ['Kritike', 'var(--crit)', 'var(--crit-fg)'],
@@ -17,7 +17,7 @@ const SEVERITY: Record<Severity, [label: string, dot: string, ink: string]> = {
         <span class="sev" [style.color]="sev()[2]">{{ sev()[0] }}</span>
         <span class="cat">{{ alert().category }}</span>
         @if (compact()) {
-          <span class="time">{{ alert().time }}</span>
+          <span class="time">{{ time() }}</span>
         }
       </span>
       <span class="title">{{ alert().title }}</span>
@@ -61,4 +61,5 @@ export class AlertCard {
   readonly act = output<Alert>();
 
   protected readonly sev = computed(() => SEVERITY[this.alert().severity]);
+  protected readonly time = computed(() => alertTime(new Date(this.alert().at), new Date()));
 }

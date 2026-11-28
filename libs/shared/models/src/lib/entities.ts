@@ -178,13 +178,16 @@ export interface ReportedIssue {
 }
 
 export interface Alert {
+  /** Stable per condition, e.g. `price:<productId>`. */
+  id: string;
   severity: Severity;
   category: string;
   title: string;
   body: string;
   impact: string;
   actionLabel: string;
-  time: string;
+  /** When it was raised, ISO 8601. */
+  at: string;
   /** Router link to open; when absent the action shows `pendingMessage` instead. */
   link?: { path: string; query?: Record<string, string> };
   pendingMessage?: string;

@@ -173,6 +173,39 @@ Returns the products the organization tracks as ingredients (`org_product.ingred
   changePct: number; usedIn: string[] /* menu item ids */; status: 'ok' | 'low' | 'crit' | 'exp' }
 ```
 
+`changePct` (on supplier items and ingredients) is **derived**, not stored. It is the move from the price paid 30 days ago (`PRICE_WINDOW_DAYS`) to today's price, read from `product_price_change`. Products with no change in that window show `0`. A supplier's `alert` is also derived when one of its products rose by at least 10 %, e.g. "Vaj ulliri, ekstra i virgjër u rrit 15,0 % (8,00 € → 9,20 €/L) më 27 Nën. Prek 9 artikuj të menusë.". Otherwise the stored `org_supplier.alert_*` banner is returned. `linksToImpact` is set only for the product the impact screen models (olive oil).
+
+## Alerts
+
+Controller `alerts/alerts.controller.ts`, `@Roles('owner', 'manager')`.
+
+### `GET /api/alerts`
+
+Returns the organization's alerts, **derived on every read**. Nothing is stored, and there is no seen or dismissed state yet; `id` is stable per condition, so that state can be added later. An organization with no data gets `[]`. For now, only supplier price moves:
+
+```ts
+// AlertDto (@pm/contracts) = PriceAlert
+{
+  kind: 'price';
+  id: string;                 // `price:<productId>`
+  at: string;                 // ISO, the latest price change in the window
+  supplier: { id: string /* slug */; name: string };
+  product: { name: string; unit: string };
+  oldPrice: number;           // price paid at the window start
+  newPrice: number;           // price paid now
+  changePct: number;          // 15 = +15 %
+  dishes: { id: string; name: string }[];  // org_product.used_in, in menu order
+  onImpactScreen: boolean;    // the impact screen models this product (olive oil, until recipes link products)
+}
+```
+
+- A product raises an alert when its price paid moved by at least `PRICE_ALERT_THRESHOLD` (10 %), up or down, within the last 30 days.
+- Several changes in the window compound from the earliest old price.
+- Price changes are written when goods are received at a new invoice price (`POST /api/purchase-orders/:ref/receive`).
+- Order: rises first, then by `|changePct|` × the number of dishes.
+- The app writes the wording (`features/overview/alerts.service.ts`).
+- Stock, expiry and task alerts will join the union as those slices move to the API.
+
 ---
 
 ## In progress

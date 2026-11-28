@@ -88,7 +88,7 @@ export default class SuppliersPage {
       s,
       index,
       initials: initials(s.name),
-      alert: s.alert ? s.alert.text + (s.alert.linksToImpact ? ' Prek 9 artikuj të menusë.' : '') : '',
+      alert: s.alert?.text ?? '',
       alertTone: (s.alert?.level === 'crit' ? 'crit' : 'warn') as UiTone,
       facts: [
         ['Kontakti', s.contact], ['Telefoni', s.phone], ['Pagesa', s.paymentTerms], ['Dorëzimet', s.deliveryDays],

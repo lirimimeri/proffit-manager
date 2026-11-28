@@ -9,11 +9,23 @@ export const CARD_FEE_RATE = 0.015;
 export const EMPLOYER_CONTRIBUTION_RATE = 0.3;
 /** Supplier price moves at or above this ratio raise an alert. */
 export const PRICE_ALERT_THRESHOLD = 0.1;
+/** Price changes are compared over this many days (supplier `changePct`, price alerts). */
+export const PRICE_WINDOW_DAYS = 30;
 /** Stock is "near minimum" below this multiple of the minimum. */
 export const NEAR_MIN_FACTOR = 1.4;
 
 export function recipeCost(item: Pick<MenuItem, 'recipe' | 'oilLitres'>, oilPricePerLitre: number): number {
   return item.recipe.reduce((sum, l) => sum + l.cost, 0) + item.oilLitres * oilPricePerLitre;
+}
+
+/** Price move in percent: 8 → 9,20 gives 15. */
+export function priceChangePct(oldPrice: number, newPrice: number): number {
+  return oldPrice ? ((newPrice - oldPrice) / oldPrice) * 100 : 0;
+}
+
+/** A price move (in percent) large enough to raise an alert, up or down. */
+export function isPriceAlert(changePct: number): boolean {
+  return Math.abs(changePct) >= PRICE_ALERT_THRESHOLD * 100 - 1e-9;
 }
 
 /** (price − cost) ÷ price */

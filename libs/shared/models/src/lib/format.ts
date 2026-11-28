@@ -89,3 +89,13 @@ const SHORT_MONTHS = ['Jan', 'Shk', 'Mar', 'Pri', 'Maj', 'Qer', 'Kor', 'Gus', 'S
 export function shortDate(d: Date): string {
   return d.getDate() + ' ' + SHORT_MONTHS[d.getMonth()];
 }
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** When an alert was raised, relative to `now`: Sot 08:12 · Dje 16:40 · 12 Tet 16:40 */
+export function alertTime(at: Date, now: Date): string {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((day(now) - day(at)) / 86_400_000);
+  const label = days === 0 ? 'Sot' : days === 1 ? 'Dje' : shortDate(at);
+  return label + ' ' + pad2(at.getHours()) + ':' + pad2(at.getMinutes());
+}

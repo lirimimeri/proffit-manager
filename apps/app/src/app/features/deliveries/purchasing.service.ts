@@ -6,6 +6,7 @@ import type { PurchaseOrder } from '@pm/models';
 import { type Observable, tap } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import { type Loadable, whenLoaded } from '../../core/route-data';
+import { AlertsService } from '../overview/alerts.service';
 import { SuppliersService } from '../suppliers/suppliers.service';
 
 /**
@@ -17,6 +18,8 @@ export class PurchasingService implements Loadable {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly suppliers = inject(SuppliersService);
+  /** Provided on the shell route; optional so the service also works outside it. */
+  private readonly alerts = inject(AlertsService, { optional: true });
 
   private readonly list = httpResource<PurchaseOrder[]>(() =>
     this.auth.signedIn() ? '/api/purchase-orders' : undefined,
@@ -40,7 +43,7 @@ export class PurchasingService implements Loadable {
     );
   }
 
-  /** Confirms a delivery. Invoice prices become the prices paid, so suppliers reload too. */
+  /** Confirms a delivery. Invoice prices become the prices paid, so suppliers and alerts reload too. */
   receive(ref: string, body: ReceivePurchaseOrder): Observable<PurchaseOrder> {
     return this.http
       .post<PurchaseOrder>(`/api/purchase-orders/${encodeURIComponent(ref)}/receive`, body)
@@ -48,6 +51,7 @@ export class PurchasingService implements Loadable {
         tap((order) => {
           this.list.update((os) => os?.map((o) => (o.ref === ref ? order : o)));
           this.suppliers.reload();
+          this.alerts?.reload();
         }),
       );
   }

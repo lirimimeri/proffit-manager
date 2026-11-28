@@ -17,6 +17,7 @@ import {
   orgProducts,
   orgSuppliers,
   organizations,
+  productPriceChanges,
   purchaseOrderCounters,
   purchaseOrderLines,
   purchaseOrders,
@@ -225,7 +226,6 @@ export async function seedSuppliers(db: Db, orgId: string): Promise<void> {
         productId: must(productIds.get(`${sid}|${p.name}`), p.name),
         supplierId: sid,
         unitPrice: p.unitPrice,
-        changePct: p.changePct,
         itemPosition: p.itemPosition,
         ingredientPosition: p.ingredientPosition,
         usedIn: p.usedIn,
@@ -233,6 +233,24 @@ export async function seedSuppliers(db: Db, orgId: string): Promise<void> {
       };
     }),
   );
+  // Price history: each fixture's 30-day change becomes one recorded change, dated relative to now so it
+  // stays inside the real-clock price window (`changePct` and alerts are derived from it).
+  const changed = [...products.values()].filter((p) => p.changePct);
+  if (changed.length)
+    await db.insert(productPriceChanges).values(
+      changed.map((p, i) => {
+        const sid = supplierId(p.slug);
+        return {
+          orgId,
+          supplierId: sid,
+          productId: must(productIds.get(`${sid}|${p.name}`), p.name),
+          oldPrice: Math.round((p.unitPrice / (1 + p.changePct / 100)) * 10_000) / 10_000,
+          newPrice: p.unitPrice,
+          createdAt: priceChangeDate(i),
+        };
+      }),
+    );
+
   await db.insert(supplierDeliveries).values(
     SUPPLIERS.flatMap((s) =>
       s.deliveries.map((d, position) => ({
@@ -317,6 +335,14 @@ export async function seedPurchaseOrders(db: Db, orgId: string): Promise<void> {
       );
 
   await db.insert(purchaseOrderCounters).values({ orgId, next: DEMO_NEXT_ORDER_NUMBER });
+}
+
+/** The first change (olive oil, listed first) was yesterday at 16:40; the rest spread over the past 25 days. */
+function priceChangeDate(i: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() - (i === 0 ? 1 : Math.min(25, 2 + i * 3)));
+  d.setHours(i === 0 ? 16 : 6, i === 0 ? 40 : 0, 0, 0);
+  return d;
 }
 
 function must<T>(value: T | undefined, what: string): T {

@@ -45,7 +45,15 @@ export function whenLoaded(
 export function withData(
   ...services: Type<Loadable>[]
 ): Pick<Route, 'providers' | 'canActivate'> {
-  const loaded: CanActivateFn = () => {
+  return { providers: services, canActivate: [whenDataLoaded(...services)] };
+}
+
+/**
+ * The guard of `withData()` on its own: holds activation until the services have loaded, for services
+ * provided higher up (e.g. `AlertsService` on the shell route).
+ */
+export function whenDataLoaded(...services: Type<Loadable>[]): CanActivateFn {
+  return () => {
     const toast = inject(ToastService);
     return forkJoin(services.map((s) => inject(s).loaded())).pipe(
       map(() => true),
@@ -57,5 +65,4 @@ export function withData(
       }),
     );
   };
-  return { providers: services, canActivate: [loaded] };
 }

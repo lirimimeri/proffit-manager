@@ -10,6 +10,7 @@ import {
   suppliers,
 } from '../db/schema';
 import { seedDemo } from '../db/seed-demo';
+import { demoSuppliers } from '../testing/demo-expectations';
 import { createTestDb } from '../testing/test-db';
 import { SuppliersService } from './suppliers.service';
 
@@ -72,7 +73,7 @@ describe('SuppliersService', () => {
   afterAll(() => close());
 
   it('returns the seeded suppliers and ingredients exactly as the fixtures define them', async () => {
-    expect(await service.listSuppliers(alba)).toEqual(SUPPLIERS);
+    expect(await service.listSuppliers(alba)).toEqual(demoSuppliers());
     expect(await service.listIngredients(alba)).toEqual(INGREDIENTS);
   });
 
@@ -106,6 +107,17 @@ describe('SuppliersService', () => {
     expect(await service.listIngredients(stranger)).toEqual([]);
   });
 
+  it('derives changePct and the price banner from the last 30 days of price history', async () => {
+    const later = new Date(Date.now() + 31 * 86_400_000);
+    const premio = (await service.listSuppliers(alba, later)).find((s) => s.id === 'premio')!;
+    expect(premio.items.every((i) => i.changePct === 0)).toBe(true);
+    expect(premio.alert).toBeUndefined();
+    // A stored banner (late deliveries) stays when no price moved enough.
+    const savory = (await service.listSuppliers(alba, later)).find((s) => s.id === 'savory')!;
+    expect(savory.alert?.level).toBe('warn');
+    expect((await service.listIngredients(alba, later)).every((g) => g.changePct === 0)).toBe(true);
+  });
+
   it('reseeding keeps one shared copy of each supplier and the other links intact', async () => {
     await seedDemo(db, 'irrelevant-password');
     expect(await db.select().from(suppliers)).toHaveLength(SUPPLIERS.length);
@@ -113,4 +125,5 @@ describe('SuppliersService', () => {
       'Someone else',
     );
   });
+
 });

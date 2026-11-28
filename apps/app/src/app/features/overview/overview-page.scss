@@ -18,6 +18,14 @@
   }
 }
 
+.attention-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-lg);
+}
+
 .attention-grid {
   display: grid;
   gap: 12px;

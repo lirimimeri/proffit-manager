@@ -34,10 +34,12 @@
       <mat-menu #notifications="matMenu" class="pm-notifications" xPosition="before">
         <div class="notif-head" tabindex="-1" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
           <strong>Njoftimet</strong>
-          <span>Vetëm ndryshime të rëndësishme: lëvizje çmimi 10% ose më shumë, stok nën minimum, detyra kritike të papërfunduara.</span>
+          <span>Vetëm ndryshime të rëndësishme: lëvizje çmimi 10% ose më shumë.</span>
         </div>
-        @for (a of alerts.all(); track a.title) {
+        @for (a of alerts.all(); track a.id) {
           <pm-alert-card [alert]="a" [compact]="true" (act)="open($event)" />
+        } @empty {
+          <p class="notif-empty">Asnjë njoftim.</p>
         }
       </mat-menu>
     }

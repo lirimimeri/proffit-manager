@@ -235,7 +235,6 @@ erDiagram
     uuid product_id PK
     uuid supplier_id FK
     numeric unit_price
-    numeric change_pct
     int item_position "set = listed under supplier"
     int ingredient_position "set = tracked ingredient"
     text_array used_in "menu item ids"
@@ -277,7 +276,7 @@ See [ADR 0001](decisions/0001-shared-suppliers.md).
 | --- | --- | --- |
 | `core/` | `auth.service.ts`, `session.service.ts` (user, role, locations, selected location, dev role preview), `auth.interceptor.ts`, `route-data.ts` (`Loadable`, `whenLoaded`, `withData`) | root |
 | `features/<screen>/` | Lazy route components (`<screen>-page.ts` + `.html` + `.scss`, default export), dialogs, and the **API-backed data services** of the domain the feature owns: `menus/menu.service.ts`, `suppliers/suppliers.service.ts` | the feature's routes, via `withData()` |
-| `data/` | **Mock** services still on demo data: tasks, stock, purchasing, expenses, alerts, sales. `seed.ts` re-exports `@pm/fixtures` | root |
+| `data/` | **Mock** services still on demo data: tasks, stock, expenses, sales. `seed.ts` re-exports `@pm/fixtures` | root |
 | `shell/` | Sticky header (logo, location select, dev-only role preview, notifications, account menu with "Dil"), pill navigation, pinned "Detyrat ditore" button | — |
 
 ### Feature data services
@@ -291,6 +290,16 @@ See [ADR 0001](decisions/0001-shared-suppliers.md).
   - If loading fails, a toast appears and navigation is cancelled.
 - Because of this guard, screens read `menu.items` and `suppliers.suppliers` **synchronously**, with no loading states in templates.
 - Dialogs opened from a feature receive the opener's `Injector`, so they see the route-scoped services (see `openOrderDialog`).
+- **`AlertsService`** (`features/overview/alerts.service.ts`) is the exception to "provided per feature route". The shell's notifications read it, so it is provided on the **shell route** (`providers: [AlertsService]`, not awaited, so staff screens never wait on it). The overview awaits it with `whenDataLoaded(MenuService, AlertsService)`, the guard that `withData()` uses. `PurchasingService` reloads it after goods are received, since that is when prices change.
+
+### Price history and alerts
+
+`product_price_change` is the only source of price moves. Receiving a purchase order at a different invoice price appends a row and updates `org_product.unit_price` in the same transaction. Everything else is derived on read from the last 30 days of rows (`prices/price-history.ts`, index `(org_id, created_at)`):
+- `changePct` on supplier items and ingredients.
+- A supplier's price banner (rises ≥ 10 %).
+- `GET /api/alerts`.
+
+Nothing is stored, so an alert disappears by itself once its change is older than 30 days or a later invoice brings the price back. A write-time hook only becomes necessary for pushed notifications, dismiss state, or a supplier portal that changes catalogue prices for many organizations at once.
 
 ### Why the mock services stay in root
 
@@ -319,7 +328,7 @@ The `data/*.service.ts` services hold mutable in-memory demo state, such as chec
 
 Other work was under way when this was written. It is not described here yet:
 
-- **Purchase orders (deliveries slice):** a schema and endpoints for purchase orders and goods receiving, linked to `supplier_delivery`. Supplier metrics and alerts will later be derived from them.
+- **Supplier metrics:** `spend30d`, `onTimePct` and the late-delivery banner are still stored on `org_supplier`, to be derived from orders and deliveries.
 - **Admin / superadmin:** a `superadmin` concept and `/admin` endpoints built on `accounts.ts`, for creating organizations and users and for usage metrics.
 
 Update this doc and [api.md](api.md) when they land.

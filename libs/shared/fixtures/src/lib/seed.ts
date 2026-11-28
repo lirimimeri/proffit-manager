@@ -284,11 +284,7 @@ export const SUPPLIERS: Supplier[] = [
     deliveryDays: 'E hënë, e enjte',
     spend30d: 3860,
     onTimePct: 91,
-    alert: {
-      level: 'crit',
-      text: 'Vaji i ullirit ekstra i virgjër u rrit 15,0% (8,00 € → 9,20 €/L) më 12 tetor.',
-      linksToImpact: true,
-    },
+    // Derived by the API from the olive-oil price change (see `demoSuppliers()` in the API tests).
     items: [
       {
         name: 'Vaj ulliri, ekstra i virgjër',

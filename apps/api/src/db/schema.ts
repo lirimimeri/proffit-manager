@@ -261,10 +261,6 @@ export const orgProducts = pgTable(
       scale: 4,
       mode: 'number',
     }).notNull(),
-    /** Price change over the last 30 days, in percent. */
-    changePct: numeric('change_pct', { precision: 6, scale: 2, mode: 'number' })
-      .notNull()
-      .default(0),
     /** Set when listed under the supplier; orders the list. */
     itemPosition: integer('item_position'),
     /** Set when tracked as an ingredient; orders the ingredient list. */
@@ -430,6 +426,8 @@ export const productPriceChanges = pgTable(
       ],
     }),
     index('product_price_change_supplier_idx').on(t.supplierId),
+    // Price window reads (`changePct`, alerts) scan one organization's recent changes.
+    index('product_price_change_org_created_idx').on(t.orgId, t.createdAt),
   ],
 );
 

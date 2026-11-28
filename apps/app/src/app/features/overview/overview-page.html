@@ -20,8 +20,10 @@
       <span class="pm-muted small">{{ attentionSummary() }}</span>
     </div>
     <div class="attention-grid">
-      @for (a of attention(); track a.title) {
+      @for (a of attention(); track a.id) {
         <pm-alert-card [alert]="a" (act)="openAlert($event)" />
+      } @empty {
+        <p class="pm-muted attention-empty">Asgjë nuk kërkon vëmendje sot.</p>
       }
     </div>
   </section>

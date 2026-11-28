@@ -3,8 +3,8 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { PURCHASE_ORDERS, SUPPLIERS } from '@pm/fixtures';
-import { and, eq } from 'drizzle-orm';
+import { PURCHASE_ORDERS } from '@pm/fixtures';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { addMember, createOrganization } from '../accounts/accounts';
 import type { Db } from '../db/db';
 import {
@@ -17,6 +17,7 @@ import {
 } from '../db/schema';
 import { DEMO_EMAILS, seedDemo } from '../db/seed-demo';
 import { SuppliersService } from '../suppliers/suppliers.service';
+import { demoSuppliers } from '../testing/demo-expectations';
 import { createTestDb } from '../testing/test-db';
 import { FIRST_ORDER_NUMBER, PurchasingService } from './purchasing.service';
 
@@ -87,7 +88,7 @@ describe('PurchasingService', () => {
 
   it('returns the seeded orders exactly as the fixtures define them, and leaves suppliers unchanged', async () => {
     expect(await service.list(alba)).toEqual(PURCHASE_ORDERS);
-    expect(await supplierService.listSuppliers(alba)).toEqual(SUPPLIERS);
+    expect(await supplierService.listSuppliers(alba)).toEqual(demoSuppliers());
   });
 
   it('creates an order at the organization’s own prices, with per-organization refs', async () => {
@@ -201,7 +202,8 @@ describe('PurchasingService', () => {
     const changes = await db
       .select()
       .from(productPriceChanges)
-      .where(eq(productPriceChanges.orgId, alba));
+      // Seeded price history has no order; only this receipt's change does.
+      .where(and(eq(productPriceChanges.orgId, alba), isNotNull(productPriceChanges.orderId)));
     expect(changes).toEqual([
       expect.objectContaining({ oldPrice: 9.2, newPrice: 9.8 }),
     ]);

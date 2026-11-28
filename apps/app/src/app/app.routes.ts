@@ -2,9 +2,10 @@ import { inject } from '@angular/core';
 import { CanMatchFn, Route, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthService } from './core/auth.service';
-import { withData } from './core/route-data';
+import { whenDataLoaded, withData } from './core/route-data';
 import { SessionService } from './core/session.service';
 import { PurchasingService } from './features/deliveries/purchasing.service';
+import { AlertsService } from './features/overview/alerts.service';
 import { MenuService } from './features/menus/menu.service';
 import { SuppliersService } from './features/suppliers/suppliers.service';
 import { Shell } from './shell/shell';
@@ -38,6 +39,8 @@ export const appRoutes: Route[] = [
     path: '',
     component: Shell,
     canMatch: [signedIn],
+    // Read by the shell's notifications and the overview; not awaited here, so staff screens never wait on it.
+    providers: [AlertsService],
     children: [
       { path: '', pathMatch: 'full', canMatch: [home], children: [] },
       { path: 'tasks', title: 'Detyrat ditore · proffitmanager', loadComponent: () => import('./features/tasks/tasks-page') },
@@ -51,7 +54,13 @@ export const appRoutes: Route[] = [
         path: '',
         canMatch: [managersOnly],
         children: [
-          { path: 'overview', title: 'Përmbledhje · proffitmanager', ...withData(MenuService), loadComponent: () => import('./features/overview/overview-page') },
+          {
+            path: 'overview',
+            title: 'Përmbledhje · proffitmanager',
+            providers: [MenuService],
+            canActivate: [whenDataLoaded(MenuService, AlertsService)],
+            loadComponent: () => import('./features/overview/overview-page'),
+          },
           { path: 'impact', title: 'Përfitueshmëria · proffitmanager', ...withData(MenuService), loadComponent: () => import('./features/impact/impact-page') },
           { path: 'suppliers', title: 'Furnitorët · proffitmanager', ...withData(SuppliersService, PurchasingService), loadComponent: () => import('./features/suppliers/suppliers-page') },
           { path: 'expenses', title: 'Shpenzimet · proffitmanager', loadComponent: () => import('./features/expenses/expenses-page') },
