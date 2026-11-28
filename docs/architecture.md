@@ -56,6 +56,8 @@ The role in the token is the user's **real** role. The app's dev-only "preview a
 
 Every tenant table has `org_id`. Each service method takes `orgId` as its first argument, and the controller passes it from **`@CurrentUser()`**, which returns the `AuthUser` decoded from the access token (`userId`, `orgId`, `role`, `locationIds`). The org is never read from the body or the URL. Slug ids (dishes, locations) are unique only per organization, so those tables use composite primary keys `(org_id, id)`.
 
+The database backs this up: a row that points at another tenant row references it through a composite foreign key that includes `org_id` (and `supplier_id` for buyer–supplier rows). An order line, delivery or price change therefore can't name another organization or supplier than the order it belongs to, and `org_product` / `product_price_change` can't pair a product with a supplier that doesn't sell it (`purchase_order_tenant_uq`, `supplier_product_id_supplier_uq`). The links from `supplier_delivery` and `product_price_change` to an order are `ON DELETE NO ACTION`, since `SET NULL` would also null `org_id`; orders are only removed by cascades that remove those rows in the same statement. `db/schema-integrity.spec.ts` covers these rules. There is no row-level security yet.
+
 ### Config
 
 `config/env.ts` parses and validates the environment once. Nest's `ConfigModule` calls it at startup, and the CLI scripts call `loadDotEnv()` and then read `process.env`. Invalid config stops the process with a list of the problems.
@@ -259,7 +261,7 @@ A supplier such as a wholesale olive-oil distributor sells to many restaurants. 
 | `supplier_product`: what the supplier sells (name, unit) | `org_product`: the price this org pays, its 30-day change, and whether it is tracked as an ingredient (`used_in`, status) |
 | | `supplier_delivery`: deliveries from that supplier to that org |
 
-- Every buyer–supplier row carries **both** `org_id` and `supplier_id`, and has a composite foreign key to `org_supplier`. A future **supplier portal** can then list every customer's orders with `WHERE supplier_id = …` (`supplier_delivery_supplier_idx`).
+- Every buyer–supplier row carries **both** `org_id` and `supplier_id`, and has a composite foreign key to `org_supplier`. Rows that name a product or an order also reference it by `(product_id, supplier_id)` or `(order_id, org_id, supplier_id)` (see Multi-tenancy). A future **supplier portal** can then list every customer's orders with `WHERE supplier_id = …` (`supplier_delivery_supplier_idx`).
 - `supplier.account_org_id` is reserved for the supplier's own organization once it signs in. `created_by_org_id` records which restaurant added an entry; it is null for curated entries. Merging duplicates is on the roadmap.
 - Prices are never global, because two restaurants pay different prices for the same product.
 - The API still returns the slug as `Supplier.id`, so URLs like `/suppliers?s=premio` keep working.

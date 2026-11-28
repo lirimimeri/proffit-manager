@@ -211,7 +211,11 @@ export const supplierProducts = pgTable(
     name: text('name').notNull(),
     unit: text('unit').notNull(),
   },
-  (t) => [unique().on(t.supplierId, t.name)],
+  (t) => [
+    unique().on(t.supplierId, t.name),
+    // Target for composite FKs that pin a product to the supplier a row names.
+    unique('supplier_product_id_supplier_uq').on(t.id, t.supplierId),
+  ],
 );
 
 /** An organization buys from a supplier: its contact, terms and standing. */
@@ -249,10 +253,8 @@ export const orgProducts = pgTable(
     orgId: uuid('org_id')
       .notNull()
       .references(() => organizations.id, { onDelete: 'cascade' }),
-    productId: uuid('product_id')
-      .notNull()
-      .references(() => supplierProducts.id, { onDelete: 'cascade' }),
-    /** Denormalized so the relationship can be required (composite FK below). */
+    productId: uuid('product_id').notNull(),
+    /** Denormalized so the relationship can be required (composite FKs below). */
     supplierId: uuid('supplier_id').notNull(),
     unitPrice: numeric('unit_price', {
       precision: 10,
@@ -276,6 +278,12 @@ export const orgProducts = pgTable(
     foreignKey({
       columns: [t.orgId, t.supplierId],
       foreignColumns: [orgSuppliers.orgId, orgSuppliers.supplierId],
+    }).onDelete('cascade'),
+    // The product must be sold by the supplier this row names.
+    foreignKey({
+      name: 'org_product_supplier_product_fk',
+      columns: [t.productId, t.supplierId],
+      foreignColumns: [supplierProducts.id, supplierProducts.supplierId],
     }).onDelete('cascade'),
   ],
 );
@@ -309,6 +317,8 @@ export const purchaseOrders = pgTable(
   },
   (t) => [
     unique().on(t.orgId, t.ref),
+    // Target for composite FKs: rows that point at an order must share its organization and supplier.
+    unique('purchase_order_tenant_uq').on(t.id, t.orgId, t.supplierId),
     foreignKey({
       columns: [t.orgId, t.supplierId],
       foreignColumns: [orgSuppliers.orgId, orgSuppliers.supplierId],
@@ -320,9 +330,7 @@ export const purchaseOrders = pgTable(
 export const purchaseOrderLines = pgTable(
   'purchase_order_line',
   {
-    orderId: uuid('order_id')
-      .notNull()
-      .references(() => purchaseOrders.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id').notNull(),
     position: integer('position').notNull(),
     orgId: uuid('org_id').notNull(),
     supplierId: uuid('supplier_id').notNull(),
@@ -358,6 +366,15 @@ export const purchaseOrderLines = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.orderId, t.position] }),
+    foreignKey({
+      name: 'purchase_order_line_order_fk',
+      columns: [t.orderId, t.orgId, t.supplierId],
+      foreignColumns: [
+        purchaseOrders.id,
+        purchaseOrders.orgId,
+        purchaseOrders.supplierId,
+      ],
+    }).onDelete('cascade'),
     index('purchase_order_line_org_idx').on(t.orgId),
   ],
 );
@@ -377,12 +394,8 @@ export const productPriceChanges = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     orgId: uuid('org_id').notNull(),
     supplierId: uuid('supplier_id').notNull(),
-    productId: uuid('product_id')
-      .notNull()
-      .references(() => supplierProducts.id, { onDelete: 'cascade' }),
-    orderId: uuid('order_id').references(() => purchaseOrders.id, {
-      onDelete: 'set null',
-    }),
+    productId: uuid('product_id').notNull(),
+    orderId: uuid('order_id'),
     oldPrice: numeric('old_price', {
       precision: 10,
       scale: 4,
@@ -400,6 +413,22 @@ export const productPriceChanges = pgTable(
       columns: [t.orgId, t.productId],
       foreignColumns: [orgProducts.orgId, orgProducts.productId],
     }).onDelete('cascade'),
+    foreignKey({
+      name: 'product_price_change_supplier_product_fk',
+      columns: [t.productId, t.supplierId],
+      foreignColumns: [supplierProducts.id, supplierProducts.supplierId],
+    }).onDelete('cascade'),
+    // NO ACTION, not SET NULL: SET NULL would also null org_id. Orders are only deleted by cascades
+    // that remove these rows in the same statement.
+    foreignKey({
+      name: 'product_price_change_order_fk',
+      columns: [t.orderId, t.orgId, t.supplierId],
+      foreignColumns: [
+        purchaseOrders.id,
+        purchaseOrders.orgId,
+        purchaseOrders.supplierId,
+      ],
+    }),
     index('product_price_change_supplier_idx').on(t.supplierId),
   ],
 );
@@ -414,10 +443,7 @@ export const supplierDeliveries = pgTable(
     orgId: uuid('org_id').notNull(),
     supplierId: uuid('supplier_id').notNull(),
     ref: text('ref').notNull(),
-    purchaseOrderId: uuid('purchase_order_id').references(
-      () => purchaseOrders.id,
-      { onDelete: 'set null' },
-    ),
+    purchaseOrderId: uuid('purchase_order_id'),
     /** Display label for now, e.g. "12 Tet". */
     date: text('date').notNull(),
     amount: numeric('amount', {
@@ -434,6 +460,16 @@ export const supplierDeliveries = pgTable(
       columns: [t.orgId, t.supplierId],
       foreignColumns: [orgSuppliers.orgId, orgSuppliers.supplierId],
     }).onDelete('cascade'),
+    // NO ACTION for the same reason as on `product_price_change`.
+    foreignKey({
+      name: 'supplier_delivery_order_fk',
+      columns: [t.purchaseOrderId, t.orgId, t.supplierId],
+      foreignColumns: [
+        purchaseOrders.id,
+        purchaseOrders.orgId,
+        purchaseOrders.supplierId,
+      ],
+    }),
     index('supplier_delivery_supplier_idx').on(t.supplierId),
   ],
 );

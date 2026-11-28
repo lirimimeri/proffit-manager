@@ -308,7 +308,13 @@ export async function seedPurchaseOrders(db: Db, orgId: string): Promise<void> {
     await db
       .update(supplierDeliveries)
       .set({ purchaseOrderId: o.id })
-      .where(and(eq(supplierDeliveries.orgId, orgId), eq(supplierDeliveries.ref, o.ref)));
+      .where(
+        and(
+          eq(supplierDeliveries.orgId, orgId),
+          eq(supplierDeliveries.supplierId, o.supplierId),
+          eq(supplierDeliveries.ref, o.ref),
+        ),
+      );
 
   await db.insert(purchaseOrderCounters).values({ orgId, next: DEMO_NEXT_ORDER_NUMBER });
 }
